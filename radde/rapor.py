@@ -7,6 +7,7 @@ Yürütücü şunları verir:
 - ``gercekler``: her harita hücresinin parmak izi -> ``True`` (izinli), ``False`` (yasak) ya da
   ``None`` (denenemedi). Kural setindeki **her** kombinasyon bulunmalıdır. Kural izinli derken API
   reddettiyse hücre ``kisitli`` olur; güvenlik açığı değildir, bulgu listesine girmez (K-04).
+  Karşılaştırıcı karar veremediyse değer ``"belirsiz"`` olur; hücre ``belirsiz``, bulgu sayılmaz.
 - ``aciklamalar`` (isteğe bağlı): parmak izi -> hücrenin ``aciklama`` alanı (ör. denenemedi nedeni).
 - ``kanitlar``: her bulgunun parmak izi -> ``Kanit`` (ihlal isteği, yanıt, yeniden okuma, en kısa yol,
   yeniden üretme komutu). Bulgusu olmayan hücrelerin kanıtları yok sayılır.
@@ -39,6 +40,7 @@ from radde.kural import KuralSeti
 from radde.yoksay import YoksayKaydi, eslestir
 
 SEMA_SURUMU = 1
+BELIRSIZ = "belirsiz"
 KARSILASTIRMA_YONTEMLERI = ("durum_kodu", "govde_farki", "yeniden_okuma")
 MASKE = "***"
 
@@ -348,27 +350,31 @@ def rapor_olustur(
     for k in kombinasyonlar:
         pi = kombinasyon_parmak_izi(k)
         gercek = gercekler[pi]
-        if gercek is not None and not isinstance(gercek, bool):
-            raise RaporHatasi(f"gercekler[{pi}]: True, False ya da None olmalı")
+        if gercek is not None and gercek != BELIRSIZ and not isinstance(gercek, bool):
+            raise RaporHatasi(f"gercekler[{pi}]: True, False, None ya da '{BELIRSIZ}' olmalı")
+        belirsiz = gercek == BELIRSIZ
         hucre = {
             "kural": k.kural,
             "rol": k.rol,
             "sahip": k.sahip,
             "durum": k.durum,
             "beklenen": _karar(k.beklenen_izinli),
-            "gercek": _karar(gercek),
-            "sonuc": sonuc(k.beklenen_izinli, gercek),
+            "gercek": None if belirsiz else _karar(gercek),
+            "sonuc": BELIRSIZ if belirsiz else sonuc(k.beklenen_izinli, gercek),
         }
         if pi in aciklamalar:
             hucre["aciklama"] = aciklamalar[pi]
         harita.append(hucre)
+
+    def _bulguya(pi: str) -> bool | None:  # belirsiz hücre bulgu sayılmaz
+        return None if gercekler[pi] == BELIRSIZ else gercekler[pi]
 
     def _govde(pi: str) -> Any:  # okuma işleminde risk yanıttaki kişisel veriye bağlı (K-04)
         return kanitlar[pi].yanit.govde if pi in kanitlar else None
 
     liste = bulgular(
         kurallar,
-        ((k, gercekler[pi], _govde(pi)) for k in kombinasyonlar if (pi := kombinasyon_parmak_izi(k))),
+        ((k, _bulguya(pi), _govde(pi)) for k in kombinasyonlar if (pi := kombinasyon_parmak_izi(k))),
     )
     kanitsiz = [b.parmak_izi for b in liste if b.parmak_izi not in kanitlar]
     if kanitsiz:

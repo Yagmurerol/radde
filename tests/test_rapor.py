@@ -200,6 +200,25 @@ def test_fazla_kisitlama_kisitli_hucre_olur_bulgu_degil():
     jsonschema.validate(rapor, SEMA)
 
 
+def test_belirsiz_hucre_bulgu_degildir():
+    """#21: karşılaştırıcı karar veremezse hücre 'belirsiz' (gercek null), nedeni aciklama'da."""
+    pi = PI  # örnekte ihlal
+    _, gercekler, _ = ornek_girdiler()
+    gercekler[pi] = "belirsiz"
+    rapor = olustur(gercekler=gercekler, aciklamalar={pi: "200 ama gövde yapısı izinli yanıttan farklı"})
+    h = _hucre(rapor, pi)
+    assert (h["gercek"], h["sonuc"], h["aciklama"]) == (
+        None,
+        "belirsiz",
+        "200 ama gövde yapısı izinli yanıttan farklı",
+    )
+    assert pi not in {b["parmak_izi"] for b in rapor["bulgular"]}
+    jsonschema.validate(rapor, SEMA)
+    gercekler[pi] = "emin_degilim"
+    with pytest.raises(RaporHatasi, match="'belirsiz' olmalı"):
+        olustur(gercekler=gercekler)
+
+
 def test_hucre_aciklamasi():
     pi = "iade.onayla/admin/baskasi/reddedildi"  # örnekte denenemedi
     rapor = olustur(aciklamalar={pi: "iade reddedildi aşamasına getirilemedi"})
@@ -414,7 +433,7 @@ def test_fazla_hucre():
 def test_gercek_degeri_bool_olmali():
     _, gercekler, _ = ornek_girdiler()
     gercekler["siparis.iptal/musteri/kendisi/odendi"] = 1
-    with pytest.raises(RaporHatasi, match="True, False ya da None"):
+    with pytest.raises(RaporHatasi, match="True, False, None ya da"):
         olustur(gercekler=gercekler)
 
 
