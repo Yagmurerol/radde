@@ -18,7 +18,7 @@ from radde.yurutucu import deneyecek_kullanici, tara
 
 from .conftest import KOK, KULLANICILAR
 
-SEMA = json.loads((KOK / "docs" / "rapor.schema.json").read_text(encoding="utf-8"))
+SEMA = json.loads((KOK / "radde" / "rapor.schema.json").read_text(encoding="utf-8"))
 ACIKLAR = yaml.safe_load((KOK / "demo-api" / "aciklar.yaml").read_text(encoding="utf-8"))["aciklar"]
 
 
@@ -199,3 +199,16 @@ def test_ornek_yetki_matrisi_guncel():
     taslak = yaml.safe_load(yol.read_text(encoding="utf-8"))
     satir = {u["uc"]: u for u in taslak["uclar"]}
     assert satir["GET /admin/kullanicilar"]["roller"]["musteri"]["karar"] == "izinli"
+
+
+def test_surum_farki_duzeltilmisten_acikliya(raporlar):
+    """T34 kabul: düzeltilmiş ve açıklı raporlar karşılaştırılınca açıklar yeni bulgu olarak çıkar."""
+    from radde.fark import fark
+    from radde.rapor import dogrula
+
+    for r in raporlar.values():
+        dogrula(r)
+    f = fark(raporlar["duzeltilmis"], raporlar["acikli"])
+    assert len(f["yeni_bulgular"]) == len(raporlar["acikli"]["bulgular"]) == 21
+    assert f["kapanan"] == [] and f["suren"] == []
+    assert {h["tur"] for h in f["degisen_hucreler"]} == {"yeni_ihlal"}

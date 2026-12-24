@@ -84,7 +84,7 @@ Doğrulama isteği kaynağın `oku` tanımındaki rolle yapılır (demo API'de `
 
 ## 2. Rapor biçimi (`rapor.json`)
 
-`radde tara` tek bir JSON dosyası üretir. Şema: [rapor.schema.json](rapor.schema.json). Örnek: [`ornekler/rapor-ornek.json`](../ornekler/rapor-ornek.json). Panel bu örnekle geliştirilir; `tests/test_sozlesmeler.py` örneğin şemaya ve kural dosyasına uyduğunu her CI çalışmasında denetler.
+`radde tara` tek bir JSON dosyası üretir. Şema: [`radde/rapor.schema.json`](../radde/rapor.schema.json) (motorla birlikte kurulur; `radde.rapor.dogrula()` kullanır). Örnek: [`ornekler/rapor-ornek.json`](../ornekler/rapor-ornek.json). Panel bu örnekle geliştirilir; `tests/test_sozlesmeler.py` örneğin şemaya ve kural dosyasına uyduğunu her CI çalışmasında denetler.
 
 ```text
 {
