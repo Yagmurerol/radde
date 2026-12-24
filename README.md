@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <!-- Repo GitHub'da açılınca CI rozeti: <a href="https://github.com/HESAP/radde/actions/workflows/ci.yml"><img src="https://github.com/HESAP/radde/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a> -->
+  <a href="https://github.com/aysenurkendirci/radde/actions/workflows/ci.yml"><img src="https://github.com/aysenurkendirci/radde/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
   <img src="https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white" alt="Python 3.11">
   <img src="https://img.shields.io/badge/FastAPI-demo%20API-009688?logo=fastapi&logoColor=white" alt="FastAPI">
   <img src="https://img.shields.io/badge/React-panel-149ECA?logo=react&logoColor=white" alt="React">

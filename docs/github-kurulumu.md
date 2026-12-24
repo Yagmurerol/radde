@@ -9,7 +9,7 @@ Bir kez yapılır. Repoyu açan kişi (yönetici) uygular.
 
 ```bash
 cd radde
-git remote add origin https://github.com/<HESAP>/radde.git
+git remote add origin https://github.com/aysenurkendirci/radde.git
 git push -u origin main
 ```
 
