@@ -2,7 +2,7 @@
 
 Üretildi: `python deneyler/deney1.py` · ham sonuç: [deney1.json](deney1.json).
 
-**Ortam:** radde 0.1.0 · kurallar `ornekler/kurallar/demo-tam.yaml` (294 kombinasyon) · yöntem `kod+govde+okuma` · demo API uygulamanın içinden, bellekte SQLite · istek: açıklı 2555, düzeltilmiş 2529 · süre (5 sn'ye yuvarlı): açıklı ~20 sn, düzeltilmiş ~20 sn
+**Ortam:** radde 0.1.0 · kurallar `ornekler/kurallar/demo-tam.yaml` (294 kombinasyon) · yöntem `kod+govde+okuma` · demo API uygulamanın içinden, bellekte SQLite · istek: açıklı 2555, düzeltilmiş 2529 · süre makineye bağlı olduğu için yazılmaz (betik ekranda gösterir)
 
 ## Sonuç
 
@@ -72,6 +72,8 @@ Kapsanan her açık düzeltilmiş sürümde **yalnız başına** açılıp taran
 ## Bileşik bulgular
 
 Tek başına taramaların birleşimi **39** bulgu, hepsi açıkken **41**. Aradakiler yalnızca birden fazla açık birlikteyken görünür: tek bir yetki ya da durum denetimiyle değil, kontrollerin birlikte gevşemesiyle oluşan **duruma bağlı, bileşik** ihlaller. Yanlış alarm değildir; açıklı sürümün gerçek davranışıdır.
+
+Birlikte üreten ikili, bulgunun ucundaki açıklar ikişer ikişer açılarak ölçülür. Farklı uçlardaki açıklar ya da üç ve daha fazla açık denenmez; böyle bir bileşik bulguda sütunda "bulunamadı" yazar.
 
 | Parmak izi | Sınıf | Eşleşen açıklar | Birlikte üreten açık ikilisi |
 |---|---|---|---|

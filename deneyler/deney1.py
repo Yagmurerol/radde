@@ -233,8 +233,8 @@ def calistir() -> dict[str, Any]:
                 karar=karar_fonksiyonu(VARSAYILAN_YONTEM, kurallar, o),
                 karsilastirma_yontemi=YONTEMLER[VARSAYILAN_YONTEM],
             )
-            # 5 saniyeye yuvarlanır: yeniden çalıştırmak her seferinde fark üretmesin.
-            sureler[mod] = int(5 * round((time.monotonic() - basla) / 5))
+            # Süre makineye bağlı: dosyalara yazılmaz, yalnızca ekranda gösterilir (main).
+            sureler[mod] = round(time.monotonic() - basla, 1)
             taslaklar[mod] = kesfet(sema_uclari, o, list(kurallar.roller))
 
         def secili_acikken(kodlar: Iterable[str]) -> dict:
@@ -245,7 +245,13 @@ def calistir() -> dict[str, Any]:
                     KOK / "ornekler" / "hedef-demo.yaml", ortam=parolalar, roller=kurallar.roller
                 )
                 o = Oturumlar(Istemci(yap.hedef, istemci=c, uyku=lambda _: None), yap)
-                return tara(kurallar, o, karar=karar_fonksiyonu(VARSAYILAN_YONTEM, kurallar, o))
+                return tara(
+                    kurallar,
+                    o,
+                    kural_dosyasi=KURAL_DOSYASI,
+                    karar=karar_fonksiyonu(VARSAYILAN_YONTEM, kurallar, o),
+                    karsilastirma_yontemi=YONTEMLER[VARSAYILAN_YONTEM],
+                )
             finally:
                 os.environ.pop("RADDE_DEMO_ACIKLAR", None)
 
@@ -277,8 +283,8 @@ def calistir() -> dict[str, Any]:
         "yontem": VARSAYILAN_YONTEM,
         "kombinasyon": len(raporlar["acikli"]["harita"]),
         "istek": {m: r["tarama"]["istek_sayisi"] for m, r in raporlar.items()},
-        "sure_sn": sureler,
     }
+    sonuc["_sure_sn"] = sureler  # main() ekrana yazar, dosyalara girmez
     sonuc["aciklar"] = [
         {
             "kod": a["kod"],
@@ -329,7 +335,7 @@ def markdown(s: dict[str, Any]) -> str:
         f"**Ortam:** {o['motor']} · kurallar `{o['kural_dosyasi']}` ({o['kombinasyon']} kombinasyon) · "
         f"yöntem `{o['yontem']}` · demo API uygulamanın içinden, bellekte SQLite · "
         f"istek: açıklı {o['istek']['acikli']}, düzeltilmiş {o['istek']['duzeltilmis']} · "
-        f"süre (5 sn'ye yuvarlı): açıklı ~{o['sure_sn']['acikli']} sn, düzeltilmiş ~{o['sure_sn']['duzeltilmis']} sn",
+        "süre makineye bağlı olduğu için yazılmaz (betik ekranda gösterir)",
         "",
         "## Sonuç",
         "",
@@ -395,6 +401,9 @@ def markdown(s: dict[str, Any]) -> str:
             "değil, kontrollerin birlikte gevşemesiyle oluşan **duruma bağlı, bileşik** ihlaller. Yanlış alarm "
             "değildir; açıklı sürümün gerçek davranışıdır.",
             "",
+            "Birlikte üreten ikili, bulgunun ucundaki açıklar ikişer ikişer açılarak ölçülür. Farklı uçlardaki "
+            'açıklar ya da üç ve daha fazla açık denenmez; böyle bir bileşik bulguda sütunda "bulunamadı" yazar.',
+            "",
         ]
         if ab["bilesik"]:
             satirlar += [
@@ -443,6 +452,7 @@ def markdown(s: dict[str, Any]) -> str:
 
 def main() -> None:
     sonuc = calistir()
+    sureler = sonuc.pop("_sure_sn")
     klasor = KOK / "docs" / "deneyler"
     klasor.mkdir(parents=True, exist_ok=True)
     # newline="\n": Windows'ta da LF yazılsın, betiği yeniden çalıştırmak gereksiz fark üretmesin.
@@ -454,6 +464,7 @@ def main() -> None:
         f"recall {sonuc['recall']} (yalnız kural {sonuc['recall_yalniz_kural']}), precision {sonuc['precision']}, "
         f"yanlış alarm oranı {sonuc['yanlis_alarm_orani']} -> docs/deneyler/deney1.md"
     )
+    print(f"süre (bu makine): açıklı {sureler['acikli']} sn, düzeltilmiş {sureler['duzeltilmis']} sn")
 
 
 if __name__ == "__main__":
