@@ -5,7 +5,9 @@ Yürütücünün (T21) çıktısından ``docs/rapor.schema.json`` şemasına uya
 Yürütücü şunları verir:
 
 - ``gercekler``: her harita hücresinin parmak izi -> ``True`` (izinli), ``False`` (yasak) ya da
-  ``None`` (denenemedi). Kural setindeki **her** kombinasyon bulunmalıdır.
+  ``None`` (denenemedi). Kural setindeki **her** kombinasyon bulunmalıdır. Kural izinli derken API
+  reddettiyse hücre ``kisitli`` olur; güvenlik açığı değildir, bulgu listesine girmez (K-04).
+- ``aciklamalar`` (isteğe bağlı): parmak izi -> hücrenin ``aciklama`` alanı (ör. denenemedi nedeni).
 - ``kanitlar``: her bulgunun parmak izi -> ``Kanit`` (ihlal isteği, yanıt, yeniden okuma, en kısa yol,
   yeniden üretme komutu). Bulgusu olmayan hücrelerin kanıtları yok sayılır.
 
@@ -14,8 +16,9 @@ Gizli bilgi raporda hiç yer almaz (sozlesmeler.md, K-04):
 1. ``Authorization`` başlığı her zaman ``Bearer $TOKEN_<KULLANICI>`` yazılır; ``Cookie``,
    ``Set-Cookie`` ve benzerleri ``***`` olur.
 2. Gövdelerde ``token``, ``parola``, ``password`` gibi alanların değeri ``***`` olur.
-3. Raporun **her** metninde JWT'ye benzeyen değerler ve yürütücünün verdiği gizli değerler (gerçek
-   token'lar, parolalar) ``***`` olur.
+3. Raporun **her** metninde JWT'ye benzeyen değerler, ``Bearer``/``Basic`` ardından gelen opak
+   token'lar (``$TOKEN_<KULLANICI>`` değişkeni dışında) ve yürütücünün verdiği gizli değerler
+   (gerçek token'lar, parolalar) ``***`` olur. ``gizliler`` verilmese de ilk ikisi yakalanır.
 4. ``yaz()`` dosyaya yazmadan önce raporu yeniden tarar; gizli bilgi kalmışsa yazmaz.
 """
 
@@ -30,7 +33,7 @@ from pathlib import Path
 from typing import Any
 
 from radde import __version__
-from radde.bulgu import Bulgu, bulgular, kombinasyon_parmak_izi
+from radde.bulgu import Bulgu, bulgular, kombinasyon_parmak_izi, sonuc
 from radde.harita import tum_kombinasyonlar
 from radde.kural import KuralSeti
 from radde.yoksay import YoksayKaydi, eslestir
@@ -40,6 +43,12 @@ KARSILASTIRMA_YONTEMLERI = ("durum_kodu", "govde_farki", "yeniden_okuma")
 MASKE = "***"
 
 _JWT = re.compile(r"eyJ[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]*")
+# "Bearer <opak-token>" ve "Basic <base64>": değişken ($TOKEN_X, ${TOKEN_X}) ve maske (***) hariç.
+_YETKI_DEGERI = re.compile(
+    r"\b(Bearer(?=\s)|Basic(?=\s+[A-Za-z0-9+/]{8,}={0,2}(?![A-Za-z0-9+/=])))(\s+)"
+    r"(?!\$\{?TOKEN_[A-Z0-9_]+\b)(?!\*\*\*)([^\s\"'`\\,;)}\]]+)",
+    re.IGNORECASE,
+)
 _GIZLI_BASLIKLAR = {"cookie", "set-cookie", "proxy-authorization", "x-api-key", "x-auth-token"}
 _GIZLI_ALANLAR = {
     "token",
@@ -129,7 +138,8 @@ def token_degiskeni(kullanici: str) -> str:
 def _metni_temizle(metin: str, gizliler: tuple[str, ...]) -> str:
     for g in gizliler:
         metin = metin.replace(g, MASKE)
-    return _JWT.sub(MASKE, metin)
+    metin = _JWT.sub(MASKE, metin)
+    return _YETKI_DEGERI.sub(lambda m: f"{m.group(1)}{m.group(2)}{MASKE}", metin)
 
 
 def _temizle(deger: Any, gizliler: tuple[str, ...]) -> Any:
@@ -175,7 +185,7 @@ def gizli_bilgi_kaldi_mi(rapor: Any, gizliler: Iterable[str] = ()) -> list[str]:
 
     def gez(d: Any, yer: str) -> None:
         if isinstance(d, str):
-            if _JWT.search(d) or any(g in d for g in gizliler):
+            if _JWT.search(d) or _YETKI_DEGERI.search(d) or any(g in d for g in gizliler):
                 yerler.append(yer)
         elif isinstance(d, dict):
             for k, v in d.items():
@@ -277,8 +287,8 @@ def _bulgu(b: Bulgu, k: Kanit, yoksay: YoksayKaydi | None, kullanicilar: Mapping
         "rol": b.rol,
         "sahip": b.sahip,
         "durum": b.durum,
-        "beklenen": _karar(b.beklenen_izinli),
-        "gercek": _karar(b.gercek_izinli),
+        "beklenen": "yasak",  # bulgu yalnızca fazla yetkidir (K-04)
+        "gercek": "izinli",
         "kanit": kanit,
         "en_kisa_yol": yol,
         "yeniden_uretme": k.yeniden_uretme,
@@ -303,6 +313,7 @@ def rapor_olustur(
     yoksay: Iterable[YoksayKaydi] = (),
     bugun: date | None = None,
     gizliler: Iterable[str] = (),
+    aciklamalar: Mapping[str, str] | None = None,
 ) -> dict[str, Any]:
     """Şemaya uyan rapor sözlüğü. Sözleşme bozuksa ``RaporHatasi``.
 
@@ -327,27 +338,38 @@ def rapor_olustur(
         raise RaporHatasi(f"gercekler: {len(eksik)} hücrenin sonucu yok: {_kisalt(eksik)}")
     if fazla:
         raise RaporHatasi(f"gercekler: kural setinde olmayan hücre(ler): {_kisalt(fazla)}")
+    aciklamalar = dict(aciklamalar or {})
+    if set(aciklamalar) - anahtarlar:
+        raise RaporHatasi(
+            f"aciklamalar: kural setinde olmayan hücre(ler): {_kisalt(set(aciklamalar) - anahtarlar)}"
+        )
 
     harita = []
     for k in kombinasyonlar:
-        gercek = gercekler[kombinasyon_parmak_izi(k)]
+        pi = kombinasyon_parmak_izi(k)
+        gercek = gercekler[pi]
         if gercek is not None and not isinstance(gercek, bool):
-            raise RaporHatasi(f"gercekler[{kombinasyon_parmak_izi(k)}]: True, False ya da None olmalı")
-        harita.append(
-            {
-                "kural": k.kural,
-                "rol": k.rol,
-                "sahip": k.sahip,
-                "durum": k.durum,
-                "beklenen": _karar(k.beklenen_izinli),
-                "gercek": _karar(gercek),
-                "sonuc": (
-                    "denenemedi" if gercek is None else ("uyumlu" if gercek == k.beklenen_izinli else "ihlal")
-                ),
-            }
-        )
+            raise RaporHatasi(f"gercekler[{pi}]: True, False ya da None olmalı")
+        hucre = {
+            "kural": k.kural,
+            "rol": k.rol,
+            "sahip": k.sahip,
+            "durum": k.durum,
+            "beklenen": _karar(k.beklenen_izinli),
+            "gercek": _karar(gercek),
+            "sonuc": sonuc(k.beklenen_izinli, gercek),
+        }
+        if pi in aciklamalar:
+            hucre["aciklama"] = aciklamalar[pi]
+        harita.append(hucre)
 
-    liste = bulgular(kurallar, ((k, gercekler[kombinasyon_parmak_izi(k)]) for k in kombinasyonlar))
+    def _govde(pi: str) -> Any:  # okuma işleminde risk yanıttaki kişisel veriye bağlı (K-04)
+        return kanitlar[pi].yanit.govde if pi in kanitlar else None
+
+    liste = bulgular(
+        kurallar,
+        ((k, gercekler[pi], _govde(pi)) for k in kombinasyonlar if (pi := kombinasyon_parmak_izi(k))),
+    )
     kanitsiz = [b.parmak_izi for b in liste if b.parmak_izi not in kanitlar]
     if kanitsiz:
         raise RaporHatasi(f"kanitlar: {len(kanitsiz)} bulgunun kanıtı yok: {_kisalt(kanitsiz)}")

@@ -79,9 +79,31 @@ def ornek_girdiler():
     return tarama, gercekler, kanitlar
 
 
+def ornek_yoksay():
+    """Örnek rapordaki yok sayılan bulguların kayıtları (.radde-yoksay.yaml'dan okunmuş gibi)."""
+    return [
+        YoksayKaydi(
+            b["parmak_izi"],
+            b["yok_sayma"]["gerekce"],
+            b["yok_sayma"]["ekleyen"],
+            date.fromisoformat(b["yok_sayma"]["tarih"]),
+            date.fromisoformat(b["yok_sayma"]["bitis"]) if "bitis" in b["yok_sayma"] else None,
+        )
+        for b in ORNEK["bulgular"]
+        if b["yok_sayildi"]
+    ]
+
+
 def olustur(**degisiklik):
     tarama, gercekler, kanitlar = ornek_girdiler()
-    girdi = {"tarama": tarama, "gercekler": gercekler, "kanitlar": kanitlar, "bugun": BUGUN, **degisiklik}
+    girdi = {
+        "tarama": tarama,
+        "gercekler": gercekler,
+        "kanitlar": kanitlar,
+        "yoksay": ornek_yoksay(),
+        "bugun": BUGUN,
+        **degisiklik,
+    }
     return rapor_olustur(KURALLAR, **girdi)
 
 
@@ -100,6 +122,8 @@ def test_uretilen_rapor_semaya_uyar():
 
 
 def test_ornek_rapor_parcalarindan_birebir_yeniden_uretilir():
+    """Örnek rapor (168 hücre, 8 bulgu, biri yok sayılmış, bir hücre denenemedi) birebir üretilir."""
+    assert ornek_yoksay() and any(h["sonuc"] == "denenemedi" for h in ORNEK["harita"])
     rapor = olustur()
     assert rapor["sema_surumu"] == ORNEK["sema_surumu"]
     assert rapor["tarama"] == ORNEK["tarama"]
@@ -120,7 +144,7 @@ def test_bulgular_harita_sirasiyla():
 
 
 def test_harita_her_kombinasyonu_icerir():
-    assert len(olustur()["harita"]) == len(tum_kombinasyonlar(KURALLAR)) == 114
+    assert len(olustur()["harita"]) == len(tum_kombinasyonlar(KURALLAR)) == len(ORNEK["harita"])
 
 
 def test_api_kurala_tam_uyarsa_bulgu_yok():
@@ -152,6 +176,49 @@ def test_motor_surumu_ve_saat_dilimi():
     t = olustur()["tarama"]
     assert t["motor_surumu"].startswith("radde ")
     assert t["baslangic"].endswith("+03:00")
+
+
+def _hucre(rapor, pi):
+    kural, rol, sahip, durum = pi.split("/")
+    return next(
+        h
+        for h in rapor["harita"]
+        if (h["kural"], h["rol"], h["sahip"], h["durum"]) == (kural, rol, sahip, durum)
+    )
+
+
+def test_fazla_kisitlama_kisitli_hucre_olur_bulgu_degil():
+    """#26 kararı: kural izinli, API reddetti -> 'kisitli'; bulgu listesine girmez."""
+    pi = "siparis.iptal/musteri/kendisi/odendi"  # kurala göre izinli
+    _, gercekler, _ = ornek_girdiler()
+    gercekler[pi] = False
+    rapor = olustur(gercekler=gercekler)
+    h = _hucre(rapor, pi)
+    assert (h["beklenen"], h["gercek"], h["sonuc"]) == ("izinli", "yasak", "kisitli")
+    assert pi not in {b["parmak_izi"] for b in rapor["bulgular"]}
+    assert len(rapor["bulgular"]) == len(ORNEK["bulgular"])
+    jsonschema.validate(rapor, SEMA)
+
+
+def test_hucre_aciklamasi():
+    pi = "iade.onayla/admin/baskasi/reddedildi"  # örnekte denenemedi
+    rapor = olustur(aciklamalar={pi: "iade reddedildi aşamasına getirilemedi"})
+    assert _hucre(rapor, pi)["aciklama"] == "iade reddedildi aşamasına getirilemedi"
+    assert sum("aciklama" in h for h in rapor["harita"]) == 1
+    jsonschema.validate(rapor, SEMA)
+    with pytest.raises(RaporHatasi, match="aciklamalar: kural setinde olmayan"):
+        olustur(aciklamalar={"siparis.uc/musteri/kendisi/odendi": "x"})
+
+
+def test_okuma_bulgusunun_riski_yanittaki_kisisel_veriye_bagli():
+    """K-04: siparis.goruntule BOLA'sı yanıtta adres olduğu için yüksek; adres yoksa orta."""
+    pi = "siparis.goruntule/musteri/baskasi/odendi"
+    assert bulgu(olustur(), pi)["risk"] == "yuksek"
+    _, _, kanitlar = ornek_girdiler()
+    k = kanitlar[pi]
+    govde = {a: v for a, v in k.yanit.govde.items() if a != "adres"}
+    kanitlar[pi] = Kanit(k.istek, Yanit(k.yanit.kod, govde), k.en_kisa_yol, k.yeniden_uretme, k.dogrulama)
+    assert bulgu(olustur(kanitlar=kanitlar), pi)["risk"] == "orta"
 
 
 # ---------------------------------------------------------------- yok sayma
@@ -270,6 +337,46 @@ def test_gizliler_verilmese_de_jwt_maskelenir():
     assert "eyJ" not in json.dumps(rapor)
     # Parola JWT'ye benzemez ve alan adı da gizli değil: gizliler verilmezse yakalanamaz.
     assert PAROLA in json.dumps(rapor, ensure_ascii=False)
+
+
+OPAK = "8f3a9c2e7b1d4f6a"
+
+
+def test_opak_token_gizliler_verilmese_de_yakalanir():
+    """#28 incelemesi: JWT olmayan token son denetimden kaçıyordu."""
+    assert gizli_bilgi_kaldi_mi({"k": f'curl -H "Authorization: Bearer {OPAK}"'}) == ["$.k"]
+    assert gizli_bilgi_kaldi_mi({"k": "Authorization: Basic dXNlcjpwYXNzd29yZA=="}) == ["$.k"]
+    temiz = {
+        "a": 'curl -H "Authorization: Bearer $TOKEN_MUSTERI1"',
+        "b": "Bearer ${TOKEN_ADMIN1}",
+        "c": "Bearer ***",
+        "d": "basic plan seçildi",
+    }
+    assert gizli_bilgi_kaldi_mi(temiz) == []
+
+    tarama, gercekler, kanitlar = ornek_girdiler()
+    k = kanitlar[PI]
+    kanitlar[PI] = Kanit(
+        k.istek,
+        Yanit(200, {"id": 41, "mesaj": f"yeni oturum: bearer {OPAK}"}),
+        k.en_kisa_yol,
+        f'curl -H "Authorization: Bearer {OPAK}" "$HEDEF/siparisler/41/iptal"',
+        k.dogrulama,
+    )
+    rapor = rapor_olustur(KURALLAR, tarama, gercekler, kanitlar, bugun=BUGUN)  # gizliler verilmedi
+    assert OPAK not in json.dumps(rapor)
+    b = bulgu(rapor, PI)
+    assert b["yeniden_uretme"] == f'curl -H "Authorization: Bearer {MASKE}" "$HEDEF/siparisler/41/iptal"'
+    assert b["kanit"]["yanit"]["govde"]["mesaj"] == f"yeni oturum: bearer {MASKE}"
+
+
+def test_yaz_opak_token_varsa_dosya_olusmaz(tmp_path):
+    yol = tmp_path / "rapor.json"
+    rapor = olustur()
+    rapor["bulgular"][0]["yeniden_uretme"] = f"curl -H 'Authorization: Bearer {OPAK}'"
+    with pytest.raises(RaporHatasi, match="gizli bilgi var"):
+        yaz(rapor, yol)
+    assert not yol.exists()
 
 
 def test_ada_gomulu_gizli_deger_reddedilir():
