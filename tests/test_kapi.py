@@ -117,10 +117,13 @@ def test_hepsi_esik_altindaysa_kapi_acik():
     assert kapi(r).cikis_kodu == CIKIS_BULGU  # varsayılan eşik: hepsi
 
 
-def test_yok_sayilan_esik_ne_olursa_olsun_sayilmaz():
-    r = rapor_riskli(**{YOK_SAYILAN: "yuksek"})
+@pytest.mark.parametrize("risk", RISK_SIRASI)
+def test_yok_sayilan_esik_ne_olursa_olsun_sayilmaz(risk):
+    r = rapor_riskli(**{YOK_SAYILAN: risk})
     for esik in RISK_SIRASI:
-        assert YOK_SAYILAN in kapi(r, esik=esik).yok_sayilan
+        s = kapi(r, esik=esik)
+        assert s.yok_sayilan == (YOK_SAYILAN,)  # eşiğin altında olsa da "yok sayıldı" yazılır
+        assert YOK_SAYILAN not in s.esik_alti + s.sayilan
 
 
 # ---------------------------------------------------------------- yalnızca yeni
@@ -160,12 +163,24 @@ def test_eski_raporda_yok_sayilmis_olsa_da_yeni_sayilmaz():
 
 
 def test_esik_ve_yalniz_yeni_birlikte():
-    eski = bos_rapor()
     a = ACIK[0]
     r = rapor_riskli(**{a: "dusuk"})
-    s = kapi(r, esik="orta", eski=eski)
-    assert a in s.esik_alti  # eşik, "eski raporda var mı"dan önce bakılır
+    s = kapi(r, esik="orta", eski=bos_rapor())
+    assert s.esik_alti == (a,)
     assert len(s.sayilan) == len(ACIK) - 1
+
+
+def test_grup_onceligi():
+    """Bir bulgu tek gruba girer: yok sayılan → eşik altı → eski raporda var → sayılan."""
+    a = ACIK[0]
+    r = rapor_riskli(**{a: "dusuk", YOK_SAYILAN: "dusuk"})
+    s = kapi(r, esik="orta", eski=ORNEK)  # ikisi de eski raporda var ve eşiğin altında
+    assert s.yok_sayilan == (YOK_SAYILAN,)
+    assert s.esik_alti == (a,)  # eşik, "eski raporda var mı"dan önce bakılır
+    assert set(s.onceden_var) == set(ACIK) - {a}
+    assert s.sayilan == ()
+    toplam = s.sayilan + s.yok_sayilan + s.esik_alti + s.onceden_var
+    assert sorted(toplam) == sorted(b["parmak_izi"] for b in r["bulgular"])
 
 
 def test_parmak_izleri_yok_sayilanlari_da_icerir():
