@@ -14,7 +14,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from radde import __version__
-from radde.bulgu import risk, siniflandir
+from radde.bulgu import parmak_izi, risk, siniflandir
 from radde.harita import Kombinasyon, tum_kombinasyonlar
 from radde.hazirlayici import Adim, HazirlamaHatasi, Hazirlayici, Hazirlik, yol_doldur
 from radde.istemci import GuvenlikHatasi, Yanit
@@ -137,7 +137,7 @@ def tara(
             kanit["dogrulama"] = dogrulama
         bulgular.append(
             {
-                "parmak_izi": f"{k.kural}/{k.rol}/{k.sahip}/{k.durum}",
+                "parmak_izi": parmak_izi(k.kural, k.rol, k.sahip, k.durum),
                 "sinif": siniflandir(kurallar, kural, k.rol, k.sahip),
                 "risk": risk(kural, metot, y.govde),
                 "kural": k.kural, "rol": k.rol, "sahip": k.sahip, "durum": k.durum,
