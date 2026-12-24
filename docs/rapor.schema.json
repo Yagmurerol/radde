@@ -58,7 +58,8 @@
         "durum": { "$ref": "#/$defs/ad" },
         "beklenen": { "$ref": "#/$defs/karar" },
         "gercek": { "oneOf": [{ "$ref": "#/$defs/karar" }, { "type": "null" }] },
-        "sonuc": { "enum": ["uyumlu", "ihlal", "denenemedi"] }
+        "sonuc": { "enum": ["uyumlu", "ihlal", "kisitli", "denenemedi"] },
+        "aciklama": { "type": "string", "description": "denenemedi ise nedeni" }
       }
     },
     "istek": {

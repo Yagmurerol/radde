@@ -30,6 +30,7 @@ class Giris:
     uc: str
     govde: dict[str, Any]
     token: str  # yanıtta token'ın JSON yolu, ör. "$.token"
+    kimlik: str | None = None  # yanıtta kullanıcının id'sinin JSON yolu (sahiplik eşleştirmesi)
 
 
 @dataclass(frozen=True)
@@ -139,8 +140,13 @@ def _kullanici(ad: str, ham: Any) -> TestKullanicisi:
     govde = giris.get("govde", {})
     if not isinstance(govde, dict):
         raise YapilandirmaHatasi(f"{yer}.giris.govde bir sözlük olmalı")
+    kimlik = giris.get("kimlik")
+    if kimlik is not None and (not isinstance(kimlik, str) or not kimlik.startswith("$")):
+        raise YapilandirmaHatasi(f'{yer}.giris.kimlik yanıttaki JSON yolu olmalı, ör. "$.kullanici_id"')
     return TestKullanicisi(
-        ad=ad, rol=ham["rol"], giris=Giris(uc=giris["uc"], govde=govde, token=giris["token"])
+        ad=ad,
+        rol=ham["rol"],
+        giris=Giris(uc=giris["uc"], govde=govde, token=giris["token"], kimlik=kimlik),
     )
 
 
