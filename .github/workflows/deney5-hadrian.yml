@@ -5,6 +5,9 @@
 #   kaynak aynı etiketten alınır ve etiketin commit'i doğrulanır.
 # - Demo API'nin OpenAPI belgesi 3.1; Hadrian 3.0 okuyor ve temel adresi "servers"tan alıyor (belgede yok).
 #   deneyler/deney5_openapi.py anlamı değiştirmeden 3.0.3'e çevirip "servers" ekler.
+# - "--category all": varsayılan "owasp" süzgeci dosya yolunda "owasp" arıyor, kaynaktaki templates/rest/ altındaki
+#   8 şablonun hiçbirini seçmiyor. LLM ayıklaması kapalı (requires_llm_triage v1.0.0'da kullanılmıyor).
+# - "hardcoded token" uyarıları beklenen: Hadrian bu denetimi ${...} açıldıktan sonra yapıyor.
 # - Veri hazırlığı ve tokenlar: deneyler/deney5_hazirla.py. Roller: ornekler/deney5/roles.yaml.
 # - Parolalar, imza anahtarı ve tokenlar her çalıştırmada üretilir, günlükte maskelenir; rapordaki
 #   Authorization başlıkları yüklemeden önce silinir.
@@ -111,6 +114,7 @@ jobs:
             --roles ornekler/deney5/roles.yaml \
             --auth /tmp/hadrian/auth.yaml \
             --template-dir /tmp/hadrian/kaynak/templates/rest \
+            --category all \
             --rate-limit 20 \
             --output json --output-file /tmp/hadrian/ham.json 2>&1 | tee /tmp/hadrian/hadrian.log
           kod=${PIPESTATUS[0]}
@@ -118,6 +122,8 @@ jobs:
           echo "Hadrian çıkış kodu: $kod, süre: $(( $(date +%s) - basla )) sn"
           echo "kod=$kod" >> "$GITHUB_OUTPUT"
           test -s /tmp/hadrian/ham.json
+          # Şablon yüklenmediyse tarama boş geçer ama çıkış kodu 0 olur; bunu hata say.
+          ! grep -q 'Loaded 0 templates' /tmp/hadrian/hadrian.log
 
       - name: Raporu temizle ve özetle
         if: ${{ !cancelled() && steps.tara.outputs.kod != '' }}
