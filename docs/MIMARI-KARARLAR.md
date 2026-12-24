@@ -42,7 +42,7 @@ Bağlam: Panel ekran tasarımları (harita, özet, bulgu ayrıntısı, sürüm f
 Karar:
 - **Parmak izi** okunabilir metindir, özet (hash) değildir: `<kaynak>.<islem>/<rol>/<sahip>/<durum>`. Örnek: `siparis.iptal/musteri/baskasi/kargolandi`. Raporda `bulgular[].parmak_izi`, sürüm farkı ve yok sayma bu anahtarla eşleşir. Sıra numarası (ör. `RAD-2026-042`) kullanılmaz.
 - **Sınıf önceliği** (T26): rol hiçbir durumda izinli değilse `BFLA`; rol izinli ama sahip `baskasi` ise `BOLA`; rol ve sahip izinli ama durum yasaksa `DURUM`. Bir hücre birden çok koşulu bozuyorsa ilk eşleşen sınıf yazılır.
-- **Risk seviyeleri** (T26): `yuksek`, `orta`, `dusuk`. Yazma işlemi ve kişisel veri ifşası `yuksek`, okuma `orta`, kimliksiz bilgi `dusuk`; kural dosyasında `risk:` ile ezilebilir. Panel bunları "Yüksek / Orta / Düşük" diye gösterir.
+- **Risk seviyeleri** (T26): `yuksek`, `orta`, `dusuk`. Yazma işlemi ve kişisel veri ifşası `yuksek`, okuma `orta`, kimliksiz bilgi `dusuk`; kural dosyasında `risk:` ile ezilebilir. **Kişisel veri ifşası okumadan önce gelir:** kişisel veri (ad, adres, telefon) döndüren bir okuma işlemindeki ihlal `yuksek` olur; örneğin `GET /siparisler/{id}` adres döndürdüğü için `siparis.goruntule` BOLA'ları `yuksek`tir. Panel bunları "Yüksek / Orta / Düşük" diye gösterir.
 - **Yok sayma kaydı** (`.radde-yoksay.yaml`, T27):
 
   ```yaml
@@ -54,5 +54,5 @@ Karar:
   ```
 
 - **Kanıtta gizli bilgi**: token raporda hiç yer almaz, yerine `$TOKEN_<KULLANICI>` yazılır (ör. `$TOKEN_MUSTERI2`). Yeniden üretme komutları da aynı değişkenleri ve hedef için `$HEDEF` kullanır.
-- **Uç ve kullanıcı adları**: T03'teki taslak esastır (`/siparisler/{id}/iptal`, seed kullanıcıları `musteri1`, `musteri2`, `satici1`, `satici2`, `admin1`). Uç listesi `docs/demo-api.md`'de kesinleşince örnekler ona göre güncellenir.
+- **Uç ve kullanıcı adları**: T03'teki taslak esastır (`/siparisler/{id}/iptal`, seed kullanıcıları `musteri1`, `musteri2`, `satici1`, `satici2`, `admin1`, `admin2`; her rolde iki kullanıcı, sahiplik testi için gerekli). Uç listesi `docs/demo-api.md`'de kesinleşince örnekler ona göre güncellenir.
 Sonuç: Bulgu kimliği taramalar arasında değişmez; sürüm farkı ve yok sayma ek eşleştirme gerektirmez. Parmak izi uzun olduğundan panelde tek satıra sığmayabilir, kırılarak gösterilir.
