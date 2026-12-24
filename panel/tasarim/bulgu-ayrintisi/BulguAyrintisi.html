@@ -185,10 +185,10 @@ Content-Type: application/json
               <article class="bg-light-surface border border-light-error rounded p-gutter-lg flex flex-col gap-gutter-sm min-w-0">
                 <header class="flex flex-wrap items-center justify-between gap-gutter-xs border-b border-light-outline-variant pb-gutter-sm">
                   <h3 class="font-title text-title-md">3. Doğrulama (yeniden okuma)</h3>
-                  <span class="font-body text-body-sm text-light-on-surface-variant">musteri1</span>
+                  <span class="font-body text-body-sm text-light-on-surface-variant">admin1</span>
                 </header>
                 <pre class="bg-light-surface-container-low border border-light-outline-variant rounded p-gutter-md font-mono text-mono-sm overflow-x-auto">GET /siparisler/42 HTTP/1.1
-Authorization: Bearer $TOKEN_MUSTERI1
+Authorization: Bearer $TOKEN_ADMIN1
 
 → "durum": "kargolandi"  (önce)
 → "durum": "iptal_edildi" (sonra)</pre>
@@ -209,13 +209,13 @@ Authorization: Bearer $TOKEN_MUSTERI1
                 </button>
               </header>
               <pre id="komut" class="bg-light-surface-container-low border border-light-outline-variant rounded p-gutter-md font-mono text-mono-sm overflow-x-auto">set -e
-# HEDEF=http://localhost:8000  TOKEN_MUSTERI1=...  TOKEN_MUSTERI2=...  TOKEN_SATICI1=...
+# HEDEF=http://localhost:8000  TOKEN_MUSTERI1=...  TOKEN_MUSTERI2=...  TOKEN_SATICI1=...  TOKEN_ADMIN1=...
 
 # 1. musteri1 sipariş verir
 SIPARIS_ID=$(curl -fsS -X POST "$HEDEF/siparisler" \
   -H "Authorization: Bearer $TOKEN_MUSTERI1" \
   -H "Content-Type: application/json" \
-  -d '{"urunler": [{"urun_id": 1, "adet": 1}]}' | jq -r '.id')
+  -d '{"urun_id": 1}' | jq -r '.id')
 
 # 2. musteri1 öder
 curl -fsS -X POST "$HEDEF/siparisler/$SIPARIS_ID/odeme" -H "Authorization: Bearer $TOKEN_MUSTERI1"
@@ -223,14 +223,14 @@ curl -fsS -X POST "$HEDEF/siparisler/$SIPARIS_ID/odeme" -H "Authorization: Beare
 # 3. satici1 kargolar
 curl -fsS -X POST "$HEDEF/siparisler/$SIPARIS_ID/kargo" -H "Authorization: Bearer $TOKEN_SATICI1"
 
-# 4. İhlal: musteri2, musteri1'nın kargolanmış siparişini iptal eder
+# 4. İhlal: musteri2, musteri1'in kargolanmış siparişini iptal eder
 curl -sS -i -X POST "$HEDEF/siparisler/$SIPARIS_ID/iptal" \
   -H "Authorization: Bearer $TOKEN_MUSTERI2" \
   -H "Content-Type: application/json" \
   -d '{"neden": "vazgectim"}'
 
 # 5. Doğrulama: "iptal_edildi" yazıyorsa açık yeniden üretildi
-curl -fsS "$HEDEF/siparisler/$SIPARIS_ID" -H "Authorization: Bearer $TOKEN_MUSTERI1" | jq -r '.durum'</pre>
+curl -fsS "$HEDEF/siparisler/$SIPARIS_ID" -H "Authorization: Bearer $TOKEN_ADMIN1" | jq -r '.durum'</pre>
             </article>
           </section>
 
