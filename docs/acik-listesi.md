@@ -43,7 +43,10 @@ Bu liste gereksinim analizinin **Ek A**'sıyla aynı olmalıdır. Fark çıkarsa
 | D-05 | `POST /iadeler/{id}/onay` | satici / kendisi / onaylandi | Onaylanmış iade tekrar onaylanır (çift iade) | `409` | |
 | D-06 | `POST /siparisler/{id}/odeme` | musteri / kendisi / iptal_edildi | İptal edilmiş sipariş ödenir | `409` | |
 
-D-04, iş akışındaki görevler ayrılığını bozduğu için DURUM sınıfında tutulur; düzeltilmiş sürümde müşteri rolü onay yapamadığından `403` döner.
+### Radde sınıflandırmasıyla farklar
+
+- **D-04:** İş akışındaki görevler ayrılığını bozduğu için listede DURUM sınıfında. Ancak müşteri rolü onayı hiçbir durumda yapamadığı için Radde bunu K-04 önceliğine göre **BFLA** olarak sınıflar; düzeltilmiş sürüm de `403` döner. Deney 1 eşleştirmeyi kombinasyonla yaptığından tespit sayısı etkilenmez, sınıf karşılaştırmasında bu fark bilinerek yorumlanır.
+- **D-06:** `iptal_edildi` aşamasında oluşur. Kural dosyasında `iptal_edildi` siparişin test edilen aşamalarından biri değilse Radde bu kombinasyonu denemez. Açık: `iptal_edildi` haritaya aşama olarak eklenmeli mi?
 
 ## Açıkların gerçekçiliği
 
