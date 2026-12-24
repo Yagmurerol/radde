@@ -1,0 +1,39 @@
+name: Görev
+description: Yapılacak bir iş (özellik, belge, deney)
+title: "[Görev] "
+labels: ["gorev"]
+body:
+  - type: dropdown
+    id: kapsam
+    attributes:
+      label: Kapsam
+      options:
+        - motor
+        - kural
+        - demo
+        - panel
+        - ci
+        - docs
+        - deney
+    validations:
+      required: true
+  - type: input
+    id: gereksinim
+    attributes:
+      label: İlgili gereksinim
+      description: Gereksinim analizindeki kod (örn. FR-12, UC-03). Yoksa boş bırak.
+  - type: textarea
+    id: aciklama
+    attributes:
+      label: Ne yapılacak?
+    validations:
+      required: true
+  - type: textarea
+    id: kabul
+    attributes:
+      label: Kabul kriterleri
+      description: İş bitti demek için neyin doğru olması gerekir? Madde madde.
+      value: |
+        - [ ]
+    validations:
+      required: true

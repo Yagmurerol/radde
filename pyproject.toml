@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "radde"
+version = "0.1.0"
+description = "REST API'lerde duruma bağlı yetki ihlallerinin otomatik tespiti"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "PyYAML>=6.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8",
+    "ruff>=0.6",
+]
+
+[project.scripts]
+radde = "radde.cli:main"
+
+[tool.setuptools]
+packages = ["radde"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"
+extend-exclude = ["panel", "demo-api"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

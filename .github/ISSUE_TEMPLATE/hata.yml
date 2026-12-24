@@ -1,0 +1,34 @@
+name: Hata
+description: Motorda, panelde veya demo API'de beklenmeyen davranış
+title: "[Hata] "
+labels: ["hata"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Demo API'deki **bilerek konmuş** açıklar hata değildir. Burada yalnızca araçtaki hataları bildir.
+        Token veya parola yapıştırma.
+  - type: textarea
+    id: adimlar
+    attributes:
+      label: Yeniden üretme adımları
+      description: Komut, kural dosyası, hedef (demo-api / crAPI / VAmPI)
+    validations:
+      required: true
+  - type: textarea
+    id: beklenen
+    attributes:
+      label: Beklenen ve gerçekleşen
+    validations:
+      required: true
+  - type: dropdown
+    id: tur
+    attributes:
+      label: Türü
+      options:
+        - Yanlış alarm (false positive)
+        - Kaçırılan açık (false negative)
+        - Çökme / hata mesajı
+        - Diğer
+    validations:
+      required: true

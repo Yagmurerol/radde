@@ -1,0 +1,96 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# İş akışının GitHub belirteci yalnızca okuyabilsin; kontroller repoya yazmıyor.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # ---------- Test motoru ----------
+  motor:
+    # Ad değişmemeli: dal kural setinde (main-koruma) zorunlu kontrol bu adla kayıtlı.
+    name: motor (lint + pytest)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: Kurulum
+        run: pip install -e ".[dev]"
+      - name: Lint (ruff)
+        run: ruff check .
+      - name: Test (pytest)
+        run: pytest -q
+      - name: Örnek kurallar geçerli mi?
+        run: |
+          for f in ornekler/kurallar/*.yaml; do radde dogrula "$f"; done
+
+  # ---------- Demo API ----------
+  demo-api:
+    name: demo-api (pytest)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: demo-api projesi var mı?
+        id: check
+        run: |
+          if [ -f demo-api/requirements.txt ]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "demo-api/requirements.txt yok, atlanıyor."
+          fi
+      - uses: actions/setup-python@v5
+        if: steps.check.outputs.exists == 'true'
+        with:
+          python-version: '3.11'
+      - name: Kurulum ve test
+        if: steps.check.outputs.exists == 'true'
+        working-directory: demo-api
+        run: |
+          pip install -r requirements.txt pytest
+          set +e; pytest -q; code=$?
+          # 5 = hiç test bulunamadı; iskelet aşamasında hata sayma
+          if [ $code -eq 5 ]; then echo "Henüz test yok."; exit 0; fi
+          exit $code
+
+  # ---------- Panel ----------
+  panel:
+    name: panel (build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: panel projesi var mı?
+        id: check
+        run: |
+          if [ -f panel/package.json ]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "panel/package.json yok, atlanıyor."
+          fi
+      - uses: actions/setup-node@v4
+        if: steps.check.outputs.exists == 'true'
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: panel/package-lock.json
+      - name: Kurulum ve build
+        if: steps.check.outputs.exists == 'true'
+        working-directory: panel
+        run: |
+          npm ci
+          npm run build

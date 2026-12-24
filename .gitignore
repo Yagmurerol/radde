@@ -1,0 +1,35 @@
+# ===== Ortam ve gizli bilgiler =====
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets.json
+**/tokenlar*.yaml
+
+# ===== Tarama çıktıları (repoya girmez; özetler docs/ altına yazılır) =====
+/raporlar/
+/sonuclar/
+
+# ===== Python =====
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# ===== Node / panel =====
+node_modules/
+panel/dist/
+
+# ===== Editör ve işletim sistemi =====
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
