@@ -8,7 +8,7 @@ import pytest
 from radde.bulgu import risk, siniflandir
 from radde.cli import main
 from radde.kural import yukle
-from radde.yoksay import YoksayHatasi, ekle, kayit_olustur, uygula
+from radde.yoksay import YoksayHatasi, kayit_ekle, kayit_olustur, uygula
 from radde.yoksay import yukle as yoksay_yukle
 
 KURALLAR = yukle(Path(__file__).resolve().parents[1] / "ornekler" / "kurallar" / "siparis.yaml")
@@ -52,12 +52,12 @@ KAYIT = {
 @pytest.mark.parametrize(
     ("degisiklik", "mesaj"),
     [
-        ({"gerekce": ""}, "gerekce zorunlu"),
-        ({"gerekce": None}, "gerekce zorunlu"),
-        ({"ekleyen": " "}, "ekleyen zorunlu"),
-        ({"parmak_izi": "siparis.iptal/musteri"}, "parmak_izi"),
+        ({"gerekce": ""}, "'gerekce' zorunlu"),
+        ({"gerekce": None}, "'gerekce' zorunlu"),
+        ({"ekleyen": " "}, "'ekleyen' zorunlu"),
+        ({"parmak_izi": "siparis.iptal/musteri"}, "parmak izi"),
         ({"tarih": "01.12.2026"}, "YYYY-AA-GG"),
-        ({"bitis": "2026-11-01"}, "bitis tarihten önce"),
+        ({"bitis": "2026-11-01"}, "bitiş tarihi .* önce olamaz"),
         ({"neden": "x"}, "bilinmeyen alan"),
     ],
 )
@@ -80,22 +80,36 @@ def _rapor():
 
 def test_yok_sayma_ve_suresi_dolan_kayit():
     kayit = kayit_olustur({**KAYIT, "bitis": "2027-01-31"})
-    r = uygula(_rapor(), [kayit], bugun=dt.date(2027, 1, 31))
+    r = _rapor()
+    e = uygula(r, [kayit], bugun=dt.date(2027, 1, 31))
     assert r["bulgular"][0]["yok_sayildi"] is True
     assert r["bulgular"][0]["yok_sayma"]["bitis"] == "2027-01-31"
     assert r["bulgular"][1]["yok_sayildi"] is False
-    r = uygula(r, [kayit], bugun=dt.date(2027, 2, 1))  # süresi doldu: yeniden bulgu
+    assert list(e.aktif) == [KAYIT["parmak_izi"]] and e.suresi_dolan == []
+    e = uygula(r, [kayit], bugun=dt.date(2027, 2, 1))  # süresi doldu: yeniden bulgu
     assert r["bulgular"][0]["yok_sayildi"] is False and "yok_sayma" not in r["bulgular"][0]
+    assert e.suresi_dolan == [kayit]
+
+
+def test_bulgusu_olmayan_kayit_kullanilmayan_sayilir():
+    kayit = kayit_olustur({**KAYIT, "parmak_izi": "siparis.kargola/satici/baskasi/odendi"})
+    e = uygula(_rapor(), [kayit], bugun=dt.date(2027, 1, 1))
+    assert e.kullanilmayan == [kayit] and not e.aktif
 
 
 def test_dosyaya_ekleme_digerlerini_korur(tmp_path):
+    """Geçerli kayıt sessizce güncellenmez (gerekçe değişikliği iz bıraksın); süresi dolmuşsa yenilenir."""
     dosya = tmp_path / ".radde-yoksay.yaml"
-    ekle(dosya, kayit_olustur(KAYIT))
-    ekle(dosya, kayit_olustur({**KAYIT, "parmak_izi": "iade.onayla/satici/kendisi/onaylandi"}))
-    ekle(dosya, kayit_olustur({**KAYIT, "gerekce": "Güncellendi."}))
+    pi, pi2 = KAYIT["parmak_izi"], "iade.onayla/satici/kendisi/acildi"
+    gun = dt.date(2026, 12, 1)
+    kayit_ekle(dosya, pi, KAYIT["gerekce"], "yagmur", bitis=dt.date(2026, 12, 31), bugun=gun)
+    kayit_ekle(dosya, pi2, KAYIT["gerekce"], "yagmur", bugun=gun)
+    with pytest.raises(YoksayHatasi, match="zaten yok sayılıyor"):
+        kayit_ekle(dosya, pi, "Güncellendi.", "yagmur", bugun=gun)
+    kayit_ekle(dosya, pi, "Güncellendi.", "yagmur", bugun=dt.date(2027, 1, 2), yenile=True)
     kayitlar = yoksay_yukle(dosya)
-    assert [k.parmak_izi for k in kayitlar] == ["iade.onayla/satici/kendisi/onaylandi", KAYIT["parmak_izi"]]
-    assert kayitlar[1].gerekce == "Güncellendi."
+    assert [k.parmak_izi for k in kayitlar] == [pi, pi2]
+    assert kayitlar[0].gerekce == "Güncellendi."
     assert yoksay_yukle(tmp_path / "yok.yaml") == []
 
 
@@ -104,5 +118,5 @@ def test_cli_yoksay(tmp_path, capsys):
     pi = KAYIT["parmak_izi"]
     assert main(["yoksay", pi, "--gerekce", "bilerek", "--ekleyen", "ayse", "--dosya", str(dosya)]) == 0
     assert yoksay_yukle(dosya)[0].ekleyen == "ayse"
-    assert main(["yoksay", pi, "--gerekce", " ", "--dosya", str(dosya)]) == 1
-    assert "gerekce zorunlu" in capsys.readouterr().err
+    assert main(["yoksay", pi, "--gerekce", " ", "--ekleyen", "ayse", "--dosya", str(dosya)]) == 1
+    assert "'gerekce' zorunlu" in capsys.readouterr().err
