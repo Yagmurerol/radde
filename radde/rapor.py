@@ -1,284 +1,408 @@
-"""Rapor üretimi (T28, T29): ``rapor.json``, ``rapor.md`` ve tek dosyalık ``rapor.html``.
+"""JSON rapor üretimi ve maskeleme (T28).
 
-Yazmadan önce iki denetim yapılır: rapor şemaya uymalı (``radde/rapor.schema.json``) ve
-hiçbir yerinde maskelenmemiş token bulunmamalı. Biri tutmazsa rapor yazılmaz.
+Yürütücünün (T21) çıktısından ``radde/rapor.schema.json`` şemasına uyan ``rapor.json`` üretir.
+
+Yürütücü şunları verir:
+
+- ``gercekler``: her harita hücresinin parmak izi -> ``True`` (izinli), ``False`` (yasak) ya da
+  ``None`` (denenemedi). Kural setindeki **her** kombinasyon bulunmalıdır. Kural izinli derken API
+  reddettiyse hücre ``kisitli`` olur; güvenlik açığı değildir, bulgu listesine girmez (K-04).
+  Karşılaştırıcı karar veremediyse değer ``"belirsiz"`` olur; hücre ``belirsiz``, bulgu sayılmaz.
+- ``aciklamalar`` (isteğe bağlı): parmak izi -> hücrenin ``aciklama`` alanı (ör. denenemedi nedeni).
+- ``kanitlar``: her bulgunun parmak izi -> ``Kanit`` (ihlal isteği, yanıt, yeniden okuma, en kısa yol,
+  yeniden üretme komutu). Bulgusu olmayan hücrelerin kanıtları yok sayılır.
+
+Gizli bilgi raporda hiç yer almaz (sozlesmeler.md, K-04):
+
+1. ``Authorization`` başlığı her zaman ``Bearer $TOKEN_<KULLANICI>`` yazılır; ``Cookie``,
+   ``Set-Cookie`` ve benzerleri ``***`` olur.
+2. Gövdelerde ``token``, ``parola``, ``password`` gibi alanların değeri ``***`` olur.
+3. Raporun **her** metninde JWT'ye benzeyen değerler, ``Bearer``/``Basic`` ardından gelen opak
+   token'lar (``$TOKEN_<KULLANICI>`` değişkeni dışında) ve yürütücünün verdiği gizli değerler
+   (gerçek token'lar, parolalar) ``***`` olur. ``gizliler`` verilmese de ilk ikisi yakalanır.
+4. ``yaz()`` dosyaya yazmadan önce raporu yeniden tarar; gizli bilgi kalmışsa yazmaz.
 """
 
 from __future__ import annotations
 
-import html
 import json
 import re
-from collections import Counter
-from importlib import resources
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass, field
+from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
-SONUC_SIMGE = {"uyumlu": "✅", "ihlal": "🔴", "kisitli": "🟡", "belirsiz": "❔", "denenemedi": "⏸"}
-SAHIP_ADI = {"kendisi": "Kendi kaydı", "baskasi": "Başkasının kaydı"}
-_JWT = re.compile(r"eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*")
-_BEARER = re.compile(r"Bearer\s+(?!\$TOKEN_[A-Z0-9_]+\b)(?!\*\*\*)\S+")
+from radde import __version__
+from radde.bulgu import Bulgu, bulgular, kombinasyon_parmak_izi, sonuc
+from radde.harita import tum_kombinasyonlar
+from radde.kural import KuralSeti
+from radde.yoksay import YoksayKaydi, eslestir
+
+SEMA_SURUMU = 1
+BELIRSIZ = "belirsiz"
+KARSILASTIRMA_YONTEMLERI = ("durum_kodu", "govde_farki", "yeniden_okuma")
+MASKE = "***"
+
+_JWT = re.compile(r"eyJ[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]*")
+# "Bearer <opak-token>" ve "Basic <base64>": değişken ($TOKEN_X, ${TOKEN_X}) ve maske (***) hariç.
+_YETKI_DEGERI = re.compile(
+    r"\b(Bearer(?=\s)|Basic(?=\s+[A-Za-z0-9+/]{8,}={0,2}(?![A-Za-z0-9+/=])))(\s+)"
+    r"(?!\$\{?TOKEN_[A-Z0-9_]+\b)(?!\*\*\*)([^\s\"'`\\,;)}\]]+)",
+    re.IGNORECASE,
+)
+_GIZLI_BASLIKLAR = {"cookie", "set-cookie", "proxy-authorization", "x-api-key", "x-auth-token"}
+_GIZLI_ALANLAR = {
+    "token",
+    "access_token",
+    "refresh_token",
+    "id_token",
+    "parola",
+    "sifre",
+    "şifre",
+    "password",
+    "passwd",
+    "secret",
+    "api_key",
+    "apikey",
+    "authorization",
+    "cookie",
+}
+_EN_KISA_GIZLI = 4  # daha kısa "gizli" değerler (ör. "1") her yerde eşleşip raporu bozardı
 
 
 class RaporHatasi(ValueError):
-    pass
+    """Yürütücü çıktısı sözleşmeye uymuyor ya da raporda gizli bilgi kaldı."""
 
 
-def sema() -> dict:
-    return json.loads(resources.files("radde").joinpath("rapor.schema.json").read_text(encoding="utf-8"))
+# ---------------------------------------------------------------- yürütücü çıktısı
 
 
-def _metinler(deger: Any, yol: str = "$"):
+@dataclass(frozen=True)
+class Tarama:
+    hedef: str
+    openapi: str
+    kural_dosyasi: str
+    baslangic: datetime  # saat dilimli olmalı
+    sure_sn: float
+    istek_sayisi: int
+    karsilastirma_yontemi: str
+    kullanicilar: dict[str, str]  # test kullanıcısı -> rol
+
+
+@dataclass(frozen=True)
+class Istek:
+    metot: str
+    yol: str
+    kullanici: str
+    basliklar: dict[str, str] = field(default_factory=dict)
+    govde: Any = None  # None: gövde yok
+
+
+@dataclass(frozen=True)
+class Yanit:
+    kod: int
+    govde: Any = None
+
+
+@dataclass(frozen=True)
+class Dogrulama:
+    istek: Istek
+    once: str
+    sonra: str
+
+
+@dataclass(frozen=True)
+class Adim:
+    islem: str
+    uc: str
+    kullanici: str
+    ihlal: bool = False
+
+
+@dataclass(frozen=True)
+class Kanit:
+    istek: Istek
+    yanit: Yanit
+    en_kisa_yol: tuple[Adim, ...]
+    yeniden_uretme: str
+    dogrulama: Dogrulama | None = None
+
+
+# ---------------------------------------------------------------- maskeleme
+
+
+def token_degiskeni(kullanici: str) -> str:
+    """``musteri1`` -> ``TOKEN_MUSTERI1``; harf, rakam ve ``_`` dışındakiler ``_`` olur."""
+    return "TOKEN_" + re.sub(r"[^A-Z0-9_]", "_", kullanici.upper())
+
+
+def _metni_temizle(metin: str, gizliler: tuple[str, ...]) -> str:
+    for g in gizliler:
+        metin = metin.replace(g, MASKE)
+    metin = _JWT.sub(MASKE, metin)
+    return _YETKI_DEGERI.sub(lambda m: f"{m.group(1)}{m.group(2)}{MASKE}", metin)
+
+
+def _temizle(deger: Any, gizliler: tuple[str, ...]) -> Any:
+    """Tüm metinlerde gizli değerleri ve JWT benzerlerini maskeler (anahtarlar dahil)."""
+    if isinstance(deger, str):
+        return _metni_temizle(deger, gizliler)
     if isinstance(deger, dict):
-        for k, v in deger.items():
-            yield from _metinler(v, f"{yol}.{k}")
-    elif isinstance(deger, list):
-        for i, v in enumerate(deger):
-            yield from _metinler(v, f"{yol}[{i}]")
-    elif isinstance(deger, str):
-        yield yol, deger
+        return {_temizle(k, gizliler): _temizle(v, gizliler) for k, v in deger.items()}
+    if isinstance(deger, list | tuple):
+        return [_temizle(v, gizliler) for v in deger]
+    return deger
 
 
-def maskeleme_denetle(rapor: dict) -> None:
-    for yol, metin in _metinler(rapor):
-        if _JWT.search(metin):
-            raise RaporHatasi(f"Raporda maskelenmemiş token var: {yol}")
-        if _BEARER.search(metin):
-            raise RaporHatasi(f"Raporda maskelenmemiş Authorization değeri var: {yol}")
+def govde_maskele(govde: Any) -> Any:
+    """Gövdedeki gizli alanların değerini ``***`` yapar (iç içe nesne ve listeler dahil)."""
+    if isinstance(govde, dict):
+        return {
+            k: (MASKE if isinstance(k, str) and k.lower() in _GIZLI_ALANLAR else govde_maskele(v))
+            for k, v in govde.items()
+        }
+    if isinstance(govde, list):
+        return [govde_maskele(v) for v in govde]
+    return govde
 
 
-def dogrula(rapor: dict) -> None:
-    import jsonschema
+def basliklari_maskele(basliklar: Mapping[str, str], kullanici: str) -> dict[str, str]:
+    cikti: dict[str, str] = {}
+    for ad, deger in basliklar.items():
+        kucuk = ad.lower()
+        if kucuk == "authorization":
+            cikti["Authorization"] = f"Bearer ${token_degiskeni(kullanici)}"
+        elif kucuk in _GIZLI_BASLIKLAR:
+            cikti[ad] = MASKE
+        else:
+            cikti[ad] = deger
+    return cikti
 
-    try:
-        jsonschema.validate(rapor, sema())
-    except jsonschema.ValidationError as e:
-        yer = "/".join(str(p) for p in e.absolute_path) or "kök"
-        raise RaporHatasi(f"Rapor şemaya uymuyor ({yer}): {e.message}") from None
-    maskeleme_denetle(rapor)
+
+def gizli_bilgi_kaldi_mi(rapor: Any, gizliler: Iterable[str] = ()) -> list[str]:
+    """Raporda kalan gizli bilgilerin yerleri (boşsa temiz). ``Bearer $TOKEN_...`` gizli sayılmaz."""
+    gizliler = tuple(g for g in gizliler if len(g) >= _EN_KISA_GIZLI)
+    yerler: list[str] = []
+
+    def gez(d: Any, yer: str) -> None:
+        if isinstance(d, str):
+            if _JWT.search(d) or _YETKI_DEGERI.search(d) or any(g in d for g in gizliler):
+                yerler.append(yer)
+        elif isinstance(d, dict):
+            for k, v in d.items():
+                gez(k, f"{yer}.<anahtar>")
+                gez(v, f"{yer}.{k}")
+        elif isinstance(d, list):
+            for i, v in enumerate(d):
+                gez(v, f"{yer}[{i}]")
+
+    gez(rapor, "$")
+    return yerler
 
 
-def ozet(rapor: dict) -> dict:
-    acik = [b for b in rapor["bulgular"] if not b["yok_sayildi"]]
+# ---------------------------------------------------------------- rapor
+
+
+def _karar(izinli: bool | None) -> str | None:
+    return None if izinli is None else ("izinli" if izinli else "yasak")
+
+
+def _istek(i: Istek) -> dict[str, Any]:
+    alan: dict[str, Any] = {"metot": i.metot.upper(), "yol": i.yol, "kullanici": i.kullanici}
+    if i.basliklar:
+        alan["basliklar"] = basliklari_maskele(i.basliklar, i.kullanici)
+    if i.govde is not None:
+        alan["govde"] = govde_maskele(i.govde)
+    return alan
+
+
+def _yanit(y: Yanit) -> dict[str, Any]:
+    alan: dict[str, Any] = {"kod": y.kod}
+    if y.govde is not None:
+        alan["govde"] = govde_maskele(y.govde)
+    return alan
+
+
+def _tarama(t: Tarama, kurallar: KuralSeti) -> dict[str, Any]:
+    if t.karsilastirma_yontemi not in KARSILASTIRMA_YONTEMLERI:
+        raise RaporHatasi(
+            f"karsilastirma_yontemi şunlardan biri olmalı: {', '.join(KARSILASTIRMA_YONTEMLERI)}"
+        )
+    if t.baslangic.tzinfo is None:
+        raise RaporHatasi("tarama.baslangic saat dilimli olmalı (ör. datetime.now().astimezone())")
+    tanimsiz = sorted({r for r in t.kullanicilar.values() if r not in kurallar.roller})
+    if tanimsiz:
+        raise RaporHatasi(f"tarama.kullanicilar: kural setinde tanımsız rol(ler): {', '.join(tanimsiz)}")
     return {
-        "kombinasyon": len(rapor["harita"]),
-        "sonuclar": dict(Counter(h["sonuc"] for h in rapor["harita"])),
-        "bulgu": len(acik),
-        "yok_sayilan": len(rapor["bulgular"]) - len(acik),
-        "sinif": dict(Counter(b["sinif"] for b in acik)),
-        "risk": dict(Counter(b["risk"] for b in acik)),
-        "kural": dict(Counter(b["kural"] for b in acik)),
+        "hedef": t.hedef,
+        "openapi": t.openapi,
+        "kural_dosyasi": t.kural_dosyasi,
+        "baslangic": t.baslangic.isoformat(),
+        "sure_sn": t.sure_sn,
+        "istek_sayisi": t.istek_sayisi,
+        "motor_surumu": f"radde {__version__}",
+        "karsilastirma_yontemi": t.karsilastirma_yontemi,
+        "kullanicilar": dict(t.kullanicilar),
     }
 
 
-KARAR_ADI = {"izinli": "İzinli", "yasak": "Yasak", None: "?"}  # capitalize() Türkçe İ'yi bilmez
+def _kanit_denetle(b: Bulgu, k: Kanit, kullanicilar: Mapping[str, str]) -> None:
+    yer = f"kanitlar[{b.parmak_izi}]"
+    for kim in [k.istek.kullanici, *(a.kullanici for a in k.en_kisa_yol)] + (
+        [k.dogrulama.istek.kullanici] if k.dogrulama else []
+    ):
+        if kim not in kullanicilar:
+            raise RaporHatasi(f"{yer}: tarama.kullanicilar içinde olmayan kullanıcı '{kim}'")
+    if kullanicilar[k.istek.kullanici] != b.rol:
+        raise RaporHatasi(
+            f"{yer}: ihlal isteğini yapan '{k.istek.kullanici}' ({kullanicilar[k.istek.kullanici]}) "
+            f"bulgunun rolünde ({b.rol}) değil"
+        )
+    if not k.en_kisa_yol:
+        raise RaporHatasi(f"{yer}: en kısa yol boş olamaz")
+    ihlaller = [i for i, a in enumerate(k.en_kisa_yol) if a.ihlal]
+    if ihlaller != [len(k.en_kisa_yol) - 1]:
+        raise RaporHatasi(f"{yer}: en kısa yolda yalnızca son adım ihlal olarak işaretlenmeli")
 
 
-def _hucre_metni(h: dict) -> str:
-    return f"{KARAR_ADI[h['beklenen']]} → {KARAR_ADI[h['gercek']]} {SONUC_SIMGE[h['sonuc']]}"
+def _bulgu(b: Bulgu, k: Kanit, yoksay: YoksayKaydi | None, kullanicilar: Mapping[str, str]) -> dict[str, Any]:
+    _kanit_denetle(b, k, kullanicilar)
+    kanit: dict[str, Any] = {"istek": _istek(k.istek), "yanit": _yanit(k.yanit)}
+    if k.dogrulama is not None:
+        kanit["dogrulama"] = {
+            "istek": _istek(k.dogrulama.istek),
+            "once": k.dogrulama.once,
+            "sonra": k.dogrulama.sonra,
+        }
+    yol = []
+    for sira, a in enumerate(k.en_kisa_yol, start=1):
+        adim: dict[str, Any] = {"sira": sira, "islem": a.islem, "uc": a.uc, "kullanici": a.kullanici}
+        if a.ihlal:
+            adim["ihlal"] = True
+        yol.append(adim)
+    alan: dict[str, Any] = {
+        "parmak_izi": b.parmak_izi,
+        "sinif": b.sinif,
+        "risk": b.risk,
+        "kural": b.kural,
+        "rol": b.rol,
+        "sahip": b.sahip,
+        "durum": b.durum,
+        "beklenen": "yasak",  # bulgu yalnızca fazla yetkidir (K-04)
+        "gercek": "izinli",
+        "kanit": kanit,
+        "en_kisa_yol": yol,
+        "yeniden_uretme": k.yeniden_uretme,
+        "yok_sayildi": yoksay is not None,
+    }
+    if yoksay is not None:
+        alan["yok_sayma"] = yoksay.rapor_alani()
+    return alan
 
 
-def _tablolar(rapor: dict) -> list[tuple[str, str, list[str], dict]]:
-    """(kural, rol, durumlar, {(durum, sahip): hücre}) — yalnızca uyumlu olmayan hücre içerenler."""
-    gruplar: dict[tuple[str, str], dict] = {}
-    durum_sirasi: dict[str, list[str]] = {}
-    for h in rapor["harita"]:
-        gruplar.setdefault((h["kural"], h["rol"]), {})[(h["durum"], h["sahip"])] = h
-        durumlar = durum_sirasi.setdefault(h["kural"], [])
-        if h["durum"] not in durumlar:
-            durumlar.append(h["durum"])
-    return [
-        (kural, rol, durum_sirasi[kural], hucreler)
-        for (kural, rol), hucreler in gruplar.items()
-        if any(h["sonuc"] != "uyumlu" for h in hucreler.values())
-    ]
+def _kisalt(adlar: Iterable[str], en_cok: int = 3) -> str:
+    adlar = sorted(adlar)
+    ek = f" (+{len(adlar) - en_cok})" if len(adlar) > en_cok else ""
+    return ", ".join(adlar[:en_cok]) + ek
 
 
-def markdown(rapor: dict) -> str:
-    t, o = rapor["tarama"], ozet(rapor)
-    sonuclar = ", ".join(f"{v} {k}" for k, v in sorted(o["sonuclar"].items()))
-    s = [
-        "# Radde raporu",
-        "",
-        f"**Hedef:** `{t['hedef']}` · **Kurallar:** `{t['kural_dosyasi'] or '-'}` · "
-        f"**Zaman:** {t['baslangic']} · **Süre:** {t['sure_sn']} sn · **İstek:** {t['istek_sayisi']} · "
-        f"**Yöntem:** `{t['karsilastirma_yontemi']}` · {t['motor_surumu']}",
-        "",
-        "## Özet",
-        "",
-        f"- **{o['bulgu']} bulgu**" + (f" (+{o['yok_sayilan']} yok sayıldı)" if o["yok_sayilan"] else ""),
-        "- Sınıf: " + (", ".join(f"{k} {v}" for k, v in sorted(o["sinif"].items())) or "-"),
-        "- Risk: " + (", ".join(f"{k} {v}" for k, v in sorted(o["risk"].items())) or "-"),
-        f"- {o['kombinasyon']} kombinasyon: {sonuclar}",
-        "",
-    ]
-    tablolar = _tablolar(rapor)
-    s += ["## Radde Haritası", ""]
-    if not tablolar:
-        s += ["Tüm hücreler kurala uyuyor. ✅", ""]
-    for kural, rol, durumlar, hucreler in tablolar:
-        s += [
-            f"### `{kural}` · rol: `{rol}`",
-            "",
-            "| Aşama | Kendi kaydı | Başkasının kaydı |",
-            "|---|---|---|",
-        ]
-        for d in durumlar:
-            satir = [
-                _hucre_metni(hucreler[(d, sh)]) if (d, sh) in hucreler else "-"
-                for sh in ("kendisi", "baskasi")
-            ]
-            s.append(f"| `{d}` | {satir[0]} | {satir[1]} |")
-        s.append("")
-    s += ["Gösterim: kural → gerçek. ✅ uyumlu · 🔴 ihlal · 🟡 kısıtlı · ❔ belirsiz · ⏸ denenemedi", ""]
+def rapor_olustur(
+    kurallar: KuralSeti,
+    tarama: Tarama,
+    gercekler: Mapping[str, bool | None],
+    kanitlar: Mapping[str, Kanit],
+    yoksay: Iterable[YoksayKaydi] = (),
+    bugun: date | None = None,
+    gizliler: Iterable[str] = (),
+    aciklamalar: Mapping[str, str] | None = None,
+) -> dict[str, Any]:
+    """Şemaya uyan rapor sözlüğü. Sözleşme bozuksa ``RaporHatasi``.
 
-    acik = [b for b in rapor["bulgular"] if not b["yok_sayildi"]]
-    s += ["## Bulgular", ""]
-    if not acik:
-        s += ["Bulgu yok.", ""]
-    for b in acik:
-        yol = " → ".join(f"{a['islem']} ({a['kullanici']})" for a in b["en_kisa_yol"])
-        istek, yanit = b["kanit"]["istek"], b["kanit"]["yanit"]
-        s += [
-            f"### {b['sinif']} · {b['risk']} · `{b['parmak_izi']}`",
-            "",
-            f"- **En kısa ihlal yolu:** {yol}",
-            f"- **Kanıt:** `{istek['metot']} {istek['yol']}` ({istek['kullanici']}) → {yanit['kod']}",
-        ]
-        if "dogrulama" in b["kanit"]:
-            dg = b["kanit"]["dogrulama"]
-            s.append(f"- **Yeniden okuma:** `{dg['once']}` → `{dg['sonra']}`")
-        s += [
-            "",
-            "<details><summary>Yeniden üretme komutu</summary>",
-            "",
-            "```bash",
-            b["yeniden_uretme"].rstrip(),
-            "```",
-            "",
-            "</details>",
-            "",
-        ]
-    yok = [b for b in rapor["bulgular"] if b["yok_sayildi"]]
-    if yok:
-        s += ["## Yok sayılanlar", "", "| Parmak izi | Gerekçe | Ekleyen | Bitiş |", "|---|---|---|---|"]
-        for b in yok:
-            y = b.get("yok_sayma", {})
-            s.append(
-                f"| `{b['parmak_izi']}` | {y.get('gerekce', '')} | {y.get('ekleyen', '')} | {y.get('bitis', '-')} |"
-            )
-        s.append("")
-    return "\n".join(s)
+    ``gizliler``: taramada kullanılan gerçek token ve parolalar; raporun hiçbir yerinde geçmemeleri
+    sağlanır.
+    """
+    gizliler = tuple(sorted({g for g in gizliler if len(g) >= _EN_KISA_GIZLI}, key=len, reverse=True))
+    # Gizli değer bir ad içinde geçiyorsa (ör. parola "admin", kullanıcı "admin1") maskeleme raporun
+    # yapısını bozar; sessizce bozmaktansa durulur.
+    adlar = {*kurallar.roller, *(k.ad for k in kurallar.kurallar), *tarama.kullanicilar}
+    adlar |= {d for durumlar in kurallar.kaynaklar.values() for d in durumlar}
+    cakisan = sorted(a for a in adlar if any(g in a for g in gizliler))
+    if cakisan:
+        raise RaporHatasi(
+            f"Bir gizli değer (token/parola) şu ad(lar)ın içinde geçiyor: {_kisalt(cakisan)}. "
+            "Rapor güvenle maskelenemez; daha uzun ve tahmin edilmesi zor bir parola kullanın."
+        )
+    kombinasyonlar = tum_kombinasyonlar(kurallar)
+    anahtarlar = {kombinasyon_parmak_izi(k) for k in kombinasyonlar}
+    eksik, fazla = anahtarlar - set(gercekler), set(gercekler) - anahtarlar
+    if eksik:
+        raise RaporHatasi(f"gercekler: {len(eksik)} hücrenin sonucu yok: {_kisalt(eksik)}")
+    if fazla:
+        raise RaporHatasi(f"gercekler: kural setinde olmayan hücre(ler): {_kisalt(fazla)}")
+    aciklamalar = dict(aciklamalar or {})
+    if set(aciklamalar) - anahtarlar:
+        raise RaporHatasi(
+            f"aciklamalar: kural setinde olmayan hücre(ler): {_kisalt(set(aciklamalar) - anahtarlar)}"
+        )
 
+    harita = []
+    for k in kombinasyonlar:
+        pi = kombinasyon_parmak_izi(k)
+        gercek = gercekler[pi]
+        if gercek is not None and gercek != BELIRSIZ and not isinstance(gercek, bool):
+            raise RaporHatasi(f"gercekler[{pi}]: True, False, None ya da '{BELIRSIZ}' olmalı")
+        belirsiz = gercek == BELIRSIZ
+        hucre = {
+            "kural": k.kural,
+            "rol": k.rol,
+            "sahip": k.sahip,
+            "durum": k.durum,
+            "beklenen": _karar(k.beklenen_izinli),
+            "gercek": None if belirsiz else _karar(gercek),
+            "sonuc": BELIRSIZ if belirsiz else sonuc(k.beklenen_izinli, gercek),
+        }
+        if pi in aciklamalar:
+            hucre["aciklama"] = aciklamalar[pi]
+        harita.append(hucre)
 
-_CSS = """
-:root{--zemin:#f8fafc;--yuzey:#fff;--yazi:#1e293b;--soluk:#475569;--cizgi:#cbd5e1;--hata:#ba1a1a;
---hata-zemin:#ffdad6;--iyi:#166534;--iyi-zemin:#dcfce7;--vurgu:#245b96}
-@media (prefers-color-scheme:dark){:root{--zemin:#0f172a;--yuzey:#1e293b;--yazi:#e2e8f0;--soluk:#cbd5e1;
---cizgi:#475569;--hata:#ffb4ab;--hata-zemin:#93000a;--iyi:#86efac;--iyi-zemin:#14532d;--vurgu:#93c5fd}}
-*{box-sizing:border-box}body{margin:0;background:var(--zemin);color:var(--yazi);font:14px/1.5 system-ui,sans-serif}
-main{max-width:1100px;margin:0 auto;padding:24px 16px}h1{font-size:24px;margin:0 0 4px}h2{font-size:18px;margin:32px 0 12px}
-h3{font-size:15px;margin:20px 0 8px}code,pre{font-family:ui-monospace,monospace;font-size:12px}
-.ust{color:var(--soluk);margin-bottom:16px}.kartlar{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
-.kart{background:var(--yuzey);border:1px solid var(--cizgi);border-radius:6px;padding:12px}.kart b{display:block;font-size:22px}
-.tablo{overflow-x:auto}table{border-collapse:collapse;width:100%;background:var(--yuzey);border:1px solid var(--cizgi)}
-th,td{border:1px solid var(--cizgi);padding:6px 10px;text-align:left}td.ihlal{background:var(--hata-zemin);font-weight:600}
-.bulgu{background:var(--yuzey);border:1px solid var(--cizgi);border-left:4px solid var(--hata);border-radius:6px;padding:12px 16px;margin:12px 0}
-pre{background:var(--zemin);border:1px solid var(--cizgi);border-radius:4px;padding:10px;overflow-x:auto;white-space:pre}
-.etiket{display:inline-block;padding:1px 8px;border-radius:3px;background:var(--hata-zemin);font-weight:600;font-size:12px}
-"""
+    def _bulguya(pi: str) -> bool | None:  # belirsiz hücre bulgu sayılmaz
+        return None if gercekler[pi] == BELIRSIZ else gercekler[pi]
 
+    def _govde(pi: str) -> Any:  # okuma işleminde risk yanıttaki kişisel veriye bağlı (K-04)
+        return kanitlar[pi].yanit.govde if pi in kanitlar else None
 
-def html_rapor(rapor: dict) -> str:
-    e = html.escape
-    t, o = rapor["tarama"], ozet(rapor)
-    parcalar = [
-        "<!doctype html><html lang='tr'><head><meta charset='utf-8'>",
-        "<meta name='viewport' content='width=device-width,initial-scale=1'><title>Radde raporu</title>",
-        f"<style>{_CSS}</style></head><body><main>",
-        "<h1>Radde raporu</h1>",
-        f"<p class='ust'>Hedef <code>{e(t['hedef'])}</code> · {e(t['baslangic'])} · {t['sure_sn']} sn · "
-        f"{t['istek_sayisi']} istek · yöntem <code>{e(t['karsilastirma_yontemi'])}</code> · {e(t['motor_surumu'])}</p>",
-        "<div class='kartlar'>",
-        f"<div class='kart'>Bulgu<b>{o['bulgu']}</b>{o['yok_sayilan']} yok sayıldı</div>",
-    ]
-    for sinif in ("BOLA", "BFLA", "DURUM"):
-        parcalar.append(f"<div class='kart'>{sinif}<b>{o['sinif'].get(sinif, 0)}</b></div>")
-    parcalar.append(
-        f"<div class='kart'>Kombinasyon<b>{o['kombinasyon']}</b>{o['sonuclar'].get('uyumlu', 0)} uyumlu</div></div>"
+    liste = bulgular(
+        kurallar,
+        ((k, _bulguya(pi), _govde(pi)) for k in kombinasyonlar if (pi := kombinasyon_parmak_izi(k))),
     )
+    kanitsiz = [b.parmak_izi for b in liste if b.parmak_izi not in kanitlar]
+    if kanitsiz:
+        raise RaporHatasi(f"kanitlar: {len(kanitsiz)} bulgunun kanıtı yok: {_kisalt(kanitsiz)}")
+    eslesme = eslestir((b.parmak_izi for b in liste), yoksay, bugun or date.today())
 
-    parcalar.append("<h2>Radde Haritası</h2>")
-    tablolar = _tablolar(rapor)
-    if not tablolar:
-        parcalar.append("<p>Tüm hücreler kurala uyuyor. ✅</p>")
-    for kural, rol, durumlar, hucreler in tablolar:
-        parcalar.append(
-            f"<h3><code>{e(kural)}</code> · rol <code>{e(rol)}</code></h3><div class='tablo'><table>"
-        )
-        parcalar.append("<tr><th>Aşama</th><th>Kendi kaydı</th><th>Başkasının kaydı</th></tr>")
-        for d in durumlar:
-            satir = [f"<td><code>{e(d)}</code></td>"]
-            for sh in ("kendisi", "baskasi"):
-                h = hucreler.get((d, sh))
-                sinif = " class='ihlal'" if h and h["sonuc"] == "ihlal" else ""
-                baslik = f" title='{e(h.get('aciklama', ''))}'" if h and h.get("aciklama") else ""
-                satir.append(f"<td{sinif}{baslik}>{e(_hucre_metni(h)) if h else '-'}</td>")
-            parcalar.append("<tr>" + "".join(satir) + "</tr>")
-        parcalar.append("</table></div>")
-
-    parcalar.append("<h2>Bulgular</h2>")
-    acik = [b for b in rapor["bulgular"] if not b["yok_sayildi"]]
-    if not acik:
-        parcalar.append("<p>Bulgu yok.</p>")
-    for b in acik:
-        yol = " → ".join(f"{e(a['islem'])} ({e(a['kullanici'])})" for a in b["en_kisa_yol"])
-        istek, yanit = b["kanit"]["istek"], b["kanit"]["yanit"]
-        parcalar += [
-            "<div class='bulgu'>",
-            f"<span class='etiket'>{e(b['sinif'])} · {e(b['risk'])}</span> <code>{e(b['parmak_izi'])}</code>",
-            f"<p><b>En kısa ihlal yolu:</b> {yol}</p>",
-            f"<p><b>Kanıt:</b> <code>{e(istek['metot'])} {e(istek['yol'])}</code> ({e(istek['kullanici'])}) → {yanit['kod']}</p>",
-        ]
-        if "dogrulama" in b["kanit"]:
-            dg = b["kanit"]["dogrulama"]
-            parcalar.append(
-                f"<p><b>Yeniden okuma:</b> <code>{e(dg['once'])}</code> → <code>{e(dg['sonra'])}</code></p>"
-            )
-        parcalar.append(
-            f"<details><summary>Yeniden üretme komutu</summary><pre>{e(b['yeniden_uretme'])}</pre></details></div>"
-        )
-    yok = [b for b in rapor["bulgular"] if b["yok_sayildi"]]
-    if yok:
-        parcalar.append(
-            "<h2>Yok sayılanlar</h2><div class='tablo'><table><tr><th>Parmak izi</th><th>Gerekçe</th><th>Ekleyen</th></tr>"
-        )
-        for b in yok:
-            y = b.get("yok_sayma", {})
-            parcalar.append(
-                f"<tr><td><code>{e(b['parmak_izi'])}</code></td><td>{e(y.get('gerekce', ''))}</td><td>{e(y.get('ekleyen', ''))}</td></tr>"
-            )
-        parcalar.append("</table></div>")
-    parcalar.append("</main></body></html>")
-    return "\n".join(parcalar) + "\n"
-
-
-def yaz(rapor: dict, klasor: str | Path) -> dict[str, Path]:
-    """Raporu doğrular ve ``rapor.json``, ``rapor.md``, ``rapor.html`` olarak yazar."""
-    dogrula(rapor)
-    klasor = Path(klasor)
-    klasor.mkdir(parents=True, exist_ok=True)
-    yollar = {"json": klasor / "rapor.json", "md": klasor / "rapor.md", "html": klasor / "rapor.html"}
-    yollar["json"].write_text(json.dumps(rapor, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    yollar["md"].write_text(markdown(rapor) + "\n", encoding="utf-8")
-    yollar["html"].write_text(html_rapor(rapor), encoding="utf-8")
-    return yollar
-
-
-def oku(yol: str | Path) -> dict:
-    try:
-        rapor = json.loads(Path(yol).read_text(encoding="utf-8"))
-    except json.JSONDecodeError as e:
-        raise RaporHatasi(f"{yol}: JSON okunamadı: {e}") from None
-    dogrula(rapor)
+    rapor = {
+        "sema_surumu": SEMA_SURUMU,
+        "tarama": _tarama(tarama, kurallar),
+        "harita": harita,
+        "bulgular": [
+            _bulgu(b, kanitlar[b.parmak_izi], eslesme.aktif.get(b.parmak_izi), tarama.kullanicilar)
+            for b in liste
+        ],
+    }
+    rapor = _temizle(rapor, gizliler)
+    kalan = gizli_bilgi_kaldi_mi(rapor, gizliler)
+    if kalan:  # _temizle'den sonra olmamalı; olursa yazmaktansa durmak daha güvenli
+        raise RaporHatasi(f"Raporda gizli bilgi kaldı: {_kisalt(kalan)}")
     return rapor
+
+
+def yaz(rapor: Mapping[str, Any], yol: str | Path, gizliler: Iterable[str] = ()) -> Path:
+    """Raporu UTF-8 JSON olarak yazar. Gizli bilgi bulursa hiçbir şey yazmaz."""
+    kalan = gizli_bilgi_kaldi_mi(rapor, gizliler)
+    if kalan:
+        raise RaporHatasi(f"Rapor yazılmadı, gizli bilgi var: {_kisalt(kalan)}")
+    yol = Path(yol)
+    yol.parent.mkdir(parents=True, exist_ok=True)
+    yol.write_text(json.dumps(rapor, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
+    return yol
