@@ -942,8 +942,8 @@
       "rol": "satici",
       "sahip": "kendisi",
       "durum": "acildi",
-      "beklenen": "yasak",
-      "gercek": "yasak",
+      "beklenen": "izinli",
+      "gercek": "izinli",
       "sonuc": "uyumlu"
     },
     {
@@ -969,8 +969,8 @@
       "rol": "satici",
       "sahip": "baskasi",
       "durum": "acildi",
-      "beklenen": "izinli",
-      "gercek": "izinli",
+      "beklenen": "yasak",
+      "gercek": "yasak",
       "sonuc": "uyumlu"
     },
     {
@@ -996,8 +996,8 @@
       "rol": "admin",
       "sahip": "kendisi",
       "durum": "acildi",
-      "beklenen": "yasak",
-      "gercek": "yasak",
+      "beklenen": "izinli",
+      "gercek": "izinli",
       "sonuc": "uyumlu"
     },
     {

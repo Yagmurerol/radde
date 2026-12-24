@@ -1,4 +1,4 @@
-"""Komut satırı: ``radde dogrula`` ve ``radde harita``."""
+"""Komut satırı: ``radde dogrula``, ``radde harita`` ve ``radde uclar``."""
 
 from __future__ import annotations
 
@@ -7,7 +7,10 @@ import sys
 
 from radde import __version__
 from radde.harita import tablo, tum_kombinasyonlar
-from radde.kural import KuralHatasi, yukle
+from radde.kural import KuralHatasi, eksik_uclar, yukle
+from radde.openapi import OpenAPIHatasi
+from radde.openapi import tablo as uc_tablosu
+from radde.openapi import yukle as openapi_yukle
 
 
 def _dogrula(args: argparse.Namespace) -> int:
@@ -17,6 +20,21 @@ def _dogrula(args: argparse.Namespace) -> int:
         f"Geçerli: {len(kurallar.kurallar)} kural, {len(kurallar.roller)} rol, "
         f"{toplam} test kombinasyonu ({args.dosya})"
     )
+    if args.openapi:
+        eksikler = eksik_uclar(kurallar, (u.ad for u in openapi_yukle(args.openapi)))
+        if eksikler:
+            print(f"Hata: OpenAPI şemasında bulunmayan uç(lar) ({args.openapi}):", file=sys.stderr)
+            for e in eksikler:
+                print(f"  - {e}", file=sys.stderr)
+            return 1
+        print(f"Tüm uçlar OpenAPI şemasında var ({args.openapi})")
+    return 0
+
+
+def _uclar(args: argparse.Namespace) -> int:
+    uclar = openapi_yukle(args.openapi)
+    print(uc_tablosu(uclar))
+    print(f"\n{len(uclar)} uç ({args.openapi})")
     return 0
 
 
@@ -48,6 +66,7 @@ def main(argv: list[str] | None = None) -> int:
 
     p = alt.add_parser("dogrula", help="Kural dosyasını doğrular")
     p.add_argument("dosya")
+    p.add_argument("--openapi", help="Kuraldaki uçları bu şemayla karşılaştır (dosya ya da URL)")
     p.set_defaults(isle=_dogrula)
 
     p = alt.add_parser("harita", help="Beklenen Radde Haritasını yazdırır")
@@ -56,10 +75,14 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--kural", help="Yalnızca bu kural, örn. siparis.iptal")
     p.set_defaults(isle=_harita)
 
+    p = alt.add_parser("uclar", help="OpenAPI/Swagger şemasındaki uçları listeler")
+    p.add_argument("openapi", help="Dosya yolu ya da http(s) adresi")
+    p.set_defaults(isle=_uclar)
+
     args = ana.parse_args(argv)
     try:
         return args.isle(args)
-    except (KuralHatasi, OSError) as e:
+    except (KuralHatasi, OpenAPIHatasi, OSError) as e:
         print(f"Hata: {e}", file=sys.stderr)
         return 1
 

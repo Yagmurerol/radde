@@ -34,3 +34,10 @@ Tarih: 2026-12-24 · Durum: Kabul
 Bağlam: Senaryo önermek için LLM kullanılabilir; ancak bulguların tekrarlanabilir olması gerekiyor.
 Karar: Bir isteğin ihlal olup olmadığına yalnızca kural tabanlı motor karar verir. LLM kullanılırsa yalnızca öneri üretir ve kullanıcı onaylar.
 Sonuç: Aynı girdiyle aynı sonuç; precision/recall ölçümü anlamlı olur.
+
+## K-05: Demo API yanıt kodları ve kontrol sırası
+
+Tarih: 2026-12-24 · Durum: Kabul (PR onayıyla)
+Bağlam: Radde bir isteğin izinli olup olmadığını yanıt kodu ve yeniden okumayla anlar. Demo API'nin yasak istekleri tutarlı kodlarla reddetmesi gerekiyordu (T06).
+Karar: Kontrol sırası kimlik → rol → sahiplik → durum. Kimliksiz `401`; rol işlemi hiçbir koşulda yapamıyorsa `403`; kaynak yoksa ya da başkasına aitse `404` (varlığı sızdırılmaz); durum izin vermiyorsa `409`; gövde geçersizse `422`. Kurallar `demo-api/app/durum.py`'de tek tabloda.
+Sonuç: Başkasının kaydına erişim (BOLA) ile yanlış aşama (DURUM) yanıt kodundan da ayırt edilebilir; ancak Radde kararı yalnızca koda değil yeniden okumaya dayandırır, çünkü gerçek API'ler bu ayrımı yapmayabilir.

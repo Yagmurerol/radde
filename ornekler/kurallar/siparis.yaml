@@ -1,18 +1,38 @@
-# Demo e-ticaret API'si için örnek kurallar.
-# "sahip": müşteri için siparişi veren, satıcı için siparişteki ürünün satıcısı.
+# Demo e-ticaret API'si için kurallar. Uçlar ve yetkiler: docs/demo-api.md, biçim: docs/sozlesmeler.md.
+# "sahip": müşteri için siparişi (ya da iadeyi) açan, satıcı için siparişteki ürünün satıcısı.
 
 roller: [musteri, satici, admin]
 
 kaynaklar:
   siparis:
     durumlar: [olusturuldu, odendi, kargolandi, teslim_edildi]
+    sahipler: { musteri: "$.musteri_id", satici: "$.satici_id" }
+    olustur: { uc: "POST /siparisler", rol: musteri, govde: { urun_id: 1 }, id: "$.id" }
+    oku: { uc: "GET /siparisler/{id}", rol: admin, durum_alani: "$.durum" }
+    gecisler:
+      odendi: { onceki: olusturuldu, uc: "POST /siparisler/{id}/odeme", rol: musteri, sahip: kendisi }
+      kargolandi: { onceki: odendi, uc: "POST /siparisler/{id}/kargo", rol: satici, sahip: kendisi }
+      teslim_edildi: { onceki: kargolandi, uc: "POST /siparisler/{id}/teslim", rol: admin }
+
   iade:
     durumlar: [acildi, onaylandi, reddedildi]
+    sahipler: { musteri: "$.acan_id", satici: "$.satici_id" }
+    olustur:
+      uc: "POST /siparisler/{siparis_id}/iade"
+      rol: musteri
+      id: "$.id"
+      once: { kaynak: siparis, durum: teslim_edildi, parametre: siparis_id }
+    oku: { uc: "GET /iadeler/{id}", rol: admin, durum_alani: "$.durum" }
+    gecisler:
+      onaylandi: { onceki: acildi, uc: "POST /iadeler/{id}/onay", rol: satici, sahip: kendisi }
+      reddedildi: { onceki: acildi, uc: "POST /iadeler/{id}/red", rol: satici, sahip: kendisi }
 
 kurallar:
   # Müşteri kendi siparişini kargolanmadan önce iptal edebilir. Admin her zaman.
   - kaynak: siparis
     islem: iptal
+    uc: "POST /siparisler/{id}/iptal"
+    basari: { durum: iptal_edildi }
     izin:
       - rol: musteri
         sahip: kendisi
@@ -22,6 +42,8 @@ kurallar:
   # Satıcı yalnızca kendi ürününün ödenmiş siparişini kargolar.
   - kaynak: siparis
     islem: kargola
+    uc: "POST /siparisler/{id}/kargo"
+    basari: { durum: kargolandi }
     izin:
       rol: satici
       sahip: kendisi
@@ -30,6 +52,8 @@ kurallar:
   # Müşteri yalnızca kendi siparişi teslim edildikten sonra iade açabilir.
   - kaynak: siparis
     islem: iade_ac
+    uc: "POST /siparisler/{id}/iade"
+    basari: { kod: [201] }
     izin:
       rol: musteri
       sahip: kendisi
@@ -38,15 +62,22 @@ kurallar:
   # Siparişi sahibi, ilgili satıcı ve admin görebilir.
   - kaynak: siparis
     islem: goruntule
+    uc: "GET /siparisler/{id}"
+    basari: { kod: [200] }
     izin:
       - rol: [musteri, satici]
         sahip: kendisi
       - rol: admin
 
-  # İadeyi açan kişi onu onaylayamaz (görevler ayrılığı); onay yalnızca açık iadede yapılır.
+  # İadeye ilgili satıcı ya da admin karar verir; açan müşteri karar veremez (görevler ayrılığı).
+  # Karar yalnızca açık iadede verilir.
   - kaynak: iade
     islem: onayla
+    uc: "POST /iadeler/{id}/onay"
+    basari: { durum: onaylandi }
     izin:
-      rol: [satici, admin]
-      sahip: baskasi
-      durum: acildi
+      - rol: satici
+        sahip: kendisi
+        durum: acildi
+      - rol: admin
+        durum: acildi

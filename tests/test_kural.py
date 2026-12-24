@@ -36,11 +36,13 @@ def test_siparis_iptal(kurallar, rol, sahip, durum, beklenen):
     assert kurallar.kural("siparis.iptal").izinli_mi(rol, sahip, durum) is beklenen
 
 
-def test_iadeyi_acan_onaylayamaz(kurallar):
+def test_iadeye_ilgili_satici_ya_da_admin_karar_verir(kurallar):
     onayla = kurallar.kural("iade.onayla")
-    assert onayla.izinli_mi("satici", "baskasi", "acildi")
-    assert not onayla.izinli_mi("satici", "kendisi", "acildi")
-    assert not onayla.izinli_mi("satici", "baskasi", "onaylandi")
+    assert onayla.izinli_mi("satici", "kendisi", "acildi")
+    assert onayla.izinli_mi("admin", "baskasi", "acildi")
+    assert not onayla.izinli_mi("satici", "baskasi", "acildi")  # başka satıcının iadesi
+    assert not onayla.izinli_mi("musteri", "kendisi", "acildi")  # açan kişi karar veremez
+    assert not onayla.izinli_mi("satici", "kendisi", "onaylandi")  # çift onay
 
 
 def test_kombinasyon_sayisi(kurallar):
