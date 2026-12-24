@@ -317,10 +317,11 @@ def main() -> None:
     sonuc = calistir()
     klasor = KOK / "docs" / "deneyler"
     klasor.mkdir(parents=True, exist_ok=True)
+    # newline="\n": Windows'ta da LF yazılsın, betiği yeniden çalıştırmak gereksiz fark üretmesin.
     (klasor / "deney1.json").write_text(
-        json.dumps(sonuc, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+        json.dumps(sonuc, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n"
     )
-    (klasor / "deney1.md").write_text(markdown(sonuc), encoding="utf-8")
+    (klasor / "deney1.md").write_text(markdown(sonuc), encoding="utf-8", newline="\n")
     print(
         f"recall {sonuc['recall']} (yalnız kural {sonuc['recall_yalniz_kural']}), precision {sonuc['precision']}, "
         f"yanlış alarm oranı {sonuc['yanlis_alarm_orani']} -> docs/deneyler/deney1.md"

@@ -2,7 +2,7 @@
 
 Üretildi: `python deneyler/deney1.py` · ham sonuç: [deney1.json](deney1.json).
 
-**Ortam:** radde 0.1.0 · kurallar `ornekler/kurallar/demo-tam.yaml` (294 kombinasyon) · yöntem `kod+govde+okuma` · demo API uygulamanın içinden, bellekte SQLite · istek: açıklı 2555, düzeltilmiş 2529 · süre: açıklı 24.2 sn, düzeltilmiş 22.1 sn
+**Ortam:** radde 0.1.0 · kurallar `ornekler/kurallar/demo-tam.yaml` (294 kombinasyon) · yöntem `kod+govde+okuma` · demo API uygulamanın içinden, bellekte SQLite · istek: açıklı 2555, düzeltilmiş 2529 · süre: açıklı 25.7 sn, düzeltilmiş 26.8 sn
 
 ## Sonuç
 
