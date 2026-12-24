@@ -9,6 +9,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
 import { DurumSaglayici, useDurum } from "./durum";
+import { BulguAyrintisi } from "./ekranlar/BulguAyrintisi";
 import { Harita } from "./ekranlar/Harita";
 import { RaporYukleme } from "./ekranlar/RaporYukleme";
 
@@ -17,6 +18,8 @@ function Uygulama() {
   switch (sayfa.ad) {
     case "harita":
       return <Harita />;
+    case "bulgu":
+      return <BulguAyrintisi key={sayfa.parmakIzi} parmakIzi={sayfa.parmakIzi} eski={sayfa.eski} />;
     default:
       return <RaporYukleme />;
   }
