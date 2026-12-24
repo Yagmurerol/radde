@@ -72,6 +72,7 @@ API'nin **olması gereken** yetkileriyle **gerçekte verdiği** yetkileri aşama
 | Ödendi | İzinli | İzinli | ✅ |
 | Kargolandı | Yasak | İzinli | 🔴 Açık |
 | Teslim edildi | Yasak | Yasak | ✅ |
+| İptal edildi | Yasak | Yasak | ✅ |
 
 Haritayı iki parça tamamlar:
 

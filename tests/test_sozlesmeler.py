@@ -2,6 +2,8 @@
 
 import json
 import re
+import shutil
+import subprocess
 from pathlib import Path
 
 import jsonschema
@@ -55,7 +57,50 @@ def test_harita_kural_dosyasiyla_uyumlu():
     for h in ORNEK["harita"]:
         beklenen = KURALLAR.kural(h["kural"]).izinli_mi(h["rol"], h["sahip"], h["durum"])
         assert h["beklenen"] == karar(beklenen), h
-        assert h["sonuc"] == ("uyumlu" if h["beklenen"] == h["gercek"] else "ihlal"), h
+        if h["gercek"] is None:
+            assert h["sonuc"] == "denenemedi", h
+        else:
+            assert h["sonuc"] == ("uyumlu" if h["beklenen"] == h["gercek"] else "ihlal"), h
+
+
+def test_harita_her_kombinasyonu_kapsiyor():
+    from radde.harita import tum_kombinasyonlar
+
+    beklenen = {(k.kural, k.rol, k.sahip, k.durum) for k in tum_kombinasyonlar(KURALLAR)}
+    hucreler = [(h["kural"], h["rol"], h["sahip"], h["durum"]) for h in ORNEK["harita"]]
+    assert len(hucreler) == len(set(hucreler)) and set(hucreler) == beklenen
+
+
+def test_ornek_panel_icin_her_durumu_iceriyor():
+    """Panel bu dosyayla geliştirilir: yok sayılmış bulgu ve denenemeyen hücre örneği olmalı."""
+    assert any(h["sonuc"] == "denenemedi" for h in ORNEK["harita"])
+    yok_sayilan = [b for b in ORNEK["bulgular"] if b["yok_sayildi"]]
+    assert yok_sayilan and all("yok_sayma" in b for b in yok_sayilan)
+    assert all("yok_sayma" not in b for b in ORNEK["bulgular"] if not b["yok_sayildi"])
+
+
+def _calisan_bash() -> str | None:
+    """Çalışan bir bash; Windows'taki kurulu olmayan WSL yönlendiricisini saymaz."""
+    yol = shutil.which("bash")
+    if yol is None:
+        return None
+    try:
+        calisti = subprocess.run([yol, "-c", "true"], capture_output=True, timeout=10).returncode == 0
+        return yol if calisti else None
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+
+
+BASH = _calisan_bash()
+
+
+@pytest.mark.skipif(BASH is None, reason="çalışan bash yok")
+@pytest.mark.parametrize("bulgu", ORNEK["bulgular"], ids=lambda b: b["parmak_izi"])
+def test_yeniden_uretme_betigi_bash_ile_gecerli(bulgu):
+    betik = bulgu["yeniden_uretme"]
+    assert "\\n" not in betik, "betikte satır sonu yerine yazı olarak \\n var"
+    sonuc = subprocess.run([BASH, "-n"], input=betik.encode(), capture_output=True)
+    assert sonuc.returncode == 0, sonuc.stderr.decode(errors="replace")
 
 
 def test_her_ihlal_bir_bulgu():

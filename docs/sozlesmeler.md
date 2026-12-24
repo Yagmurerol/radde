@@ -60,13 +60,21 @@ kurallar:
 | Alan | Anlamı |
 |---|---|
 | `kaynaklar.<k>.durumlar` | Sıralı durum listesi. **İlki**, `olustur` sonrası durumdur. |
-| `kaynaklar.<k>.sahipler` | Rol başına, kaynağın sahibinin kullanıcı id'sini veren JSON yolu. Tanımsız rol için sahiplik yoktur (ör. admin). |
+| `kaynaklar.<k>.sahipler` | Rol başına, kaynağın sahibinin kullanıcı id'sini veren JSON yolu. Listede olmayan rolün sahipliği yoktur (ör. admin); bkz. aşağıdaki **Sahipliği olmayan roller**. |
 | `olustur` | Kaynağı oluşturan istek. `id`: yanıttan kaynak id'sinin yolu. `once`: önce hazırlanacak üst kaynak; id'si `parametre` adıyla yola konur. |
 | `oku` | Kaynağın güncel durumunu okuyan istek. `durum_alani`: yanıtta durumun yolu. |
 | `gecisler.<hedef>` | `onceki` durumdan `hedef`e geçiren istek ve onu yapan rol. `sahip: kendisi` ise isteği kaynağın sahibi yapar. |
 | `kurallar[].uc` | Test edilen işlemin isteği, `"METOT /yol"` biçiminde. `{id}` kaynak id'siyle doldurulur. |
 | `kurallar[].basari` | İşlemin gerçekleştiğini gösteren: `durum` (yeniden okuma) ya da `kod` (yanıt kodları listesi). |
 | `kurallar[].risk` | `yuksek`, `orta`, `dusuk`. Yazılmazsa T26 kuralı uygulanır. |
+
+### Sahipliği olmayan roller
+
+`sahipler`'de yer almayan bir rol (ör. admin) için "kendi kaydı" yoktur. Haritada bu rol için de `kendisi` ve `baskasi` hücreleri bulunur, ama motor ikisini de **başka bir kullanıcının** kaydıyla dener; iki hücrenin beklenen değeri de aynı olmalıdır. Bu yüzden böyle bir rolün koşulunda `sahip` yazılmaz (`herhangi`). Kural dosyasında `sahipler` tanımlıysa, listede olmayan bir rol için `sahip: kendisi` ya da `sahip: baskasi` yazmak doğrulama hatasıdır.
+
+### Yeniden okuma
+
+Doğrulama isteği kaynağın `oku` tanımındaki rolle yapılır (demo API'de `admin1`); böylece işlemi yapan kullanıcının okuma yetkisinden bağımsızdır. Panel ve örnek rapor da bu kullanıcıyı gösterir.
 
 ### Doğrulama kuralları
 

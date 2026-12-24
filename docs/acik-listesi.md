@@ -46,7 +46,7 @@ Bu liste gereksinim analizinin **Ek A**'sıyla aynı olmalıdır. Fark çıkarsa
 ### Radde sınıflandırmasıyla farklar
 
 - **D-04:** İş akışındaki görevler ayrılığını bozduğu için listede DURUM sınıfında. Ancak müşteri rolü onayı hiçbir durumda yapamadığı için Radde bunu K-04 önceliğine göre **BFLA** olarak sınıflar; düzeltilmiş sürüm de `403` döner. Deney 1 eşleştirmeyi kombinasyonla yaptığından tespit sayısı etkilenmez, sınıf karşılaştırmasında bu fark bilinerek yorumlanır.
-- **D-06:** `iptal_edildi` aşamasında oluşur. Kural dosyasında `iptal_edildi` siparişin test edilen aşamalarından biri değilse Radde bu kombinasyonu denemez. Açık: `iptal_edildi` haritaya aşama olarak eklenmeli mi?
+- **D-06:** `iptal_edildi` aşamasında oluşur. Bu yüzden `iptal_edildi` siparişin test edilen aşamalarındandır ve kural dosyasında `siparis.odeme` kuralı vardır; Radde bu kombinasyonu (`siparis.odeme/musteri/kendisi/iptal_edildi`) dener.
 
 ## Açıkların gerçekçiliği
 
