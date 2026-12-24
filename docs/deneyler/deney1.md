@@ -48,6 +48,36 @@
 | D-05 | DURUM | `POST /iadeler/{id}/onay` | ✅ | — |
 | D-06 | DURUM | `POST /siparisler/{id}/odeme` | ✅ | — |
 
+## Ablasyon: her açık tek başına
+
+Kapsanan her açık düzeltilmiş sürümde **yalnız başına** açılıp tarandı (`RADDE_DEMO_MOD=duzeltilmis RADDE_DEMO_ACIKLAR=<kod>`). Eşleştirme sınıfın bozduğu boyutta yapıldığı için gevşektir; bu tablo, bir bulgunun tetiklenmemiş bir açığa yazılıp yazılmadığını ölçer.
+
+| Açık | Tek başına bulgu | Kendisine eşleşen | Başka ya da birden fazla açığa eşleşen |
+|---|---|---|---|
+| B-01 | 10 | 10 | 0 |
+| B-02 | 10 | 10 | 0 |
+| B-03 | 3 | 3 | 0 |
+| B-04 | 6 | 6 | 0 |
+| B-07 | 1 | 1 | 0 |
+| D-01 | 1 | 1 | 0 |
+| D-02 | 1 | 1 | 0 |
+| D-03 | 1 | 1 | 0 |
+| D-04 | 1 | 1 | 0 |
+| D-05 | 3 | 3 | 0 |
+| D-06 | 1 | 1 | 0 |
+| F-04 | 1 | 1 | 0 |
+
+**Sonuç:** her açık tek başına kendi bulgusunu üretiyor ve hiçbir bulgu başka bir açığa eşleşmiyor; kapsanan açıklardaki tespit eşleştirme kuralının değil ölçümün sonucu.
+
+## Bileşik bulgular
+
+Tek başına taramaların birleşimi **39** bulgu, hepsi açıkken **41**. Aradakiler yalnızca birden fazla açık birlikteyken görünür: tek bir yetki ya da durum denetimiyle değil, kontrollerin birlikte gevşemesiyle oluşan **duruma bağlı, bileşik** ihlaller. Yanlış alarm değildir; açıklı sürümün gerçek davranışıdır.
+
+| Parmak izi | Sınıf | Eşleşen açıklar | Birlikte üreten açık ikilisi |
+|---|---|---|---|
+| `siparis.kargola/satici/baskasi/olusturuldu` | BOLA | B-07, D-03 | B-07 + D-03 |
+| `iade.onayla/musteri/kendisi/onaylandi` | BFLA | D-05 | D-04 + D-05 |
+
 ## Bulunamayan açıklar
 
 - **B-05**: Kullanıcı ucu (`GET /kullanicilar/{id}`): kural yazılamıyor, çünkü kural biçimi kaynağın API'den oluşturulmasını ve bir durum alanı taşımasını istiyor (T18'de biçim genişletmesi gerekir). Keşif: keşif yol parametresine 1 koyar; bu, deneyen kullanıcının kendi kaydı olduğundan ayırt edici değil.
