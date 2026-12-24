@@ -14,6 +14,7 @@ from radde.hazirlayici import Adim
 
 _PARAMETRE = re.compile(r"\{([A-Za-z_][A-Za-z0-9_]*)\}")
 DEVAM = " \\\n  "
+SATIR_SONU = "'\\n'"  # curl -w: her yanıt kendi satırında biter
 
 
 def _jq(yol: str) -> str:
@@ -50,8 +51,8 @@ def komutlar(adimlar: list[Adim], parametre_kaynagi: dict[str, str] | None = Non
                 f'{a.kaynak.upper()}_ID=$(curl -fsS -X {metot} "$HEDEF{yol}" {yetki}{govde} | jq -r {jq})'
             )
         elif a.ihlal:
-            satirlar.append(f'curl -sS -i -X {metot} "$HEDEF{yol}" {yetki}{govde}')
+            satirlar.append(f'curl -sS -i -w {SATIR_SONU} -X {metot} "$HEDEF{yol}" {yetki}{govde}')
         else:
-            satirlar.append(f'curl -fsS -X {metot} "$HEDEF{yol}" {yetki}{govde}')
+            satirlar.append(f'curl -fsS -w {SATIR_SONU} -X {metot} "$HEDEF{yol}" {yetki}{govde}')
         satirlar.append("")
     return "\n".join(satirlar).rstrip() + "\n"
