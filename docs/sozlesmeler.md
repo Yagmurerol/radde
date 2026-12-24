@@ -102,7 +102,7 @@ Doğrulama isteği kaynağın `oku` tanımındaki rolle yapılır (demo API'de `
 | Alan | Değerler |
 |---|---|
 | `harita[].beklenen`, `gercek` | `izinli`, `yasak`; `gercek` denenemediyse `null` |
-| `harita[].sonuc` | `uyumlu`, `ihlal`, `denenemedi` (kaynak o aşamaya getirilemedi) |
+| `harita[].sonuc` | `uyumlu`; `ihlal` (kural yasak, API izin verdi: bulgu); `kisitli` (kural izinli, API reddetti: güvenlik bulgusu değil, kural ya da API hatası); `denenemedi` (kaynak o aşamaya getirilemedi; nedeni `aciklama`'da) |
 | `bulgular[].parmak_izi` | `<kaynak>.<islem>/<rol>/<sahip>/<durum>` (K-04) |
 | `bulgular[].sinif` | `BOLA`, `BFLA`, `DURUM`; öncelik BFLA → BOLA → DURUM (K-04) |
 | `bulgular[].risk` | `yuksek`, `orta`, `dusuk` |

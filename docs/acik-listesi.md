@@ -37,13 +37,15 @@ Bu liste gereksinim analizinin **Ek A**'sıyla aynı olmalıdır. Fark çıkarsa
 | Kod | Uç | Kombinasyon | Açıklı sürümde | Düzeltilmiş sürümde | Kod yeri |
 |---|---|---|---|---|---|
 | D-01 | `POST /siparisler/{id}/iptal` | musteri / kendisi / kargolandi | Müşteri kargolanmış siparişini iptal eder | `409` | [aciklar.py:3](../demo-api/app/aciklar.py#L3) |
-| D-02 | `POST /siparisler/{id}/iade` | musteri / kendisi / kargolandi | Teslim edilmemiş sipariş için iade açılır | `409` | [siparisler.py:160](../demo-api/app/routers/siparisler.py#L160) |
+| D-02 | `POST /siparisler/{id}/iade` | musteri / kendisi / kargolandi | Kargolanmış ama teslim edilmemiş sipariş için iade açılır; kontrol "kargoya verildi"yi teslim sayıyor | `409` | [siparisler.py:160](../demo-api/app/routers/siparisler.py#L160) |
 | D-03 | `POST /siparisler/{id}/kargo` | satici / kendisi / olusturuldu | Ödenmemiş sipariş kargolanır | `409` | [siparisler.py:133](../demo-api/app/routers/siparisler.py#L133) |
 | D-04 | `POST /iadeler/{id}/onay` | musteri / kendisi / acildi | İadeyi açan kişi kendi iadesini onaylar (görevler ayrılığı yok) | `403` | [iadeler.py:42](../demo-api/app/routers/iadeler.py#L42) |
 | D-05 | `POST /iadeler/{id}/onay` | satici / kendisi / onaylandi | Onaylanmış iade tekrar onaylanır (çift iade) | `409` | [iadeler.py:44](../demo-api/app/routers/iadeler.py#L44) |
 | D-06 | `POST /siparisler/{id}/odeme` | musteri / kendisi / iptal_edildi | İptal edilmiş sipariş ödenir | `409` | [siparisler.py:123](../demo-api/app/routers/siparisler.py#L123) |
 
 ### Radde sınıflandırmasıyla farklar
+
+- **Etki alanı:** Kombinasyon sütunu açığın tipik bir örneğidir; aynı kod hatası başka kombinasyonlarda da görünür. BOLA açığı sahiplik kontrolünü herkes için atladığından başka roller de etkilenir (ör. B-01'de satıcı da başkasının siparişini görür); DURUM açığı o geçişi yapabilen her rolü etkiler (ör. D-05'te admin de çift onay verir). Deney 1, bir bulguyu sınıfının bozduğu boyutta eşleştirir: BOLA sahiplikte, BFLA rolde, DURUM aşamada.
 
 - **D-04:** İş akışındaki görevler ayrılığını bozduğu için listede DURUM sınıfında. Ancak müşteri rolü onayı hiçbir durumda yapamadığı için Radde bunu K-04 önceliğine göre **BFLA** olarak sınıflar; düzeltilmiş sürüm de `403` döner. Deney 1 eşleştirmeyi kombinasyonla yaptığından tespit sayısı etkilenmez, sınıf karşılaştırmasında bu fark bilinerek yorumlanır.
 - **D-06:** `iptal_edildi` aşamasında oluşur. Bu yüzden `iptal_edildi` siparişin test edilen aşamalarındandır ve kural dosyasında `siparis.odeme` kuralı vardır; Radde bu kombinasyonu (`siparis.odeme/musteri/kendisi/iptal_edildi`) dener.

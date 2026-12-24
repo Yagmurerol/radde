@@ -156,8 +156,8 @@ def iptal_et(id: int, k: Aktif, db: Db, govde: Annotated[NedenGovdesi | None, Bo
 
 @router.post("/{id}/iade", response_model=IadeCikti, status_code=status.HTTP_201_CREATED)
 def iade_ac(id: int, k: Aktif, db: Db, govde: Annotated[NedenGovdesi | None, Body()] = None):
-    # D-02: açıklı sürümde teslim edilmemiş sipariş için de iade açılabilir.
-    ek = frozenset({"olusturuldu", "odendi", "kargolandi"}) if acik("D-02") else frozenset()
+    # D-02: açıklı sürümde kontrol "kargoya verildi"yi "teslim edildi" sayar.
+    ek = frozenset({"kargolandi"}) if acik("D-02") else frozenset()
     s = _islem(db, id, k, "iade_ac", ek_durumlar=ek)
     iade = Iade(siparis_id=s.id, acan_id=k.id, satici_id=s.satici_id, neden=govde.neden if govde else None)
     db.add(iade)

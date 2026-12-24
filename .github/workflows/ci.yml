@@ -29,7 +29,8 @@ jobs:
           cache: pip
           cache-dependency-path: pyproject.toml
       - name: Kurulum
-        run: pip install -e ".[dev]"
+        # demo-api bağımlılıkları: motorun demo API'ye karşı entegrasyon testleri (tests/entegrasyon)
+        run: pip install -e ".[dev]" -r demo-api/requirements.txt
       - name: Lint (ruff)
         run: ruff check .
       - name: Test (pytest)
