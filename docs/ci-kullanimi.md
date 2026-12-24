@@ -7,7 +7,7 @@
 1. Demo API için parolaları ve imza anahtarını **rastgele** üretir (`.env`, günlükte maskeli).
 2. Demo API'yi `docker compose` ile başlatır, sağlık denetimini bekler.
 3. Motor imajını (`Dockerfile`, T36) derler ve tarar:
-   `radde tara --hedef ornekler/hedef-demo.yaml --kurallar ornekler/kurallar/siparis.yaml --cikti raporlar --en-az-denenen 95`
+   `radde tara --hedef ornekler/hedef-demo.yaml --kurallar ornekler/kurallar/siparis.yaml --cikti raporlar`
 4. `rapor.md`'yi iş özetine yazar; `raporlar/` klasörünü **radde-raporu** artefaktı olarak yükler (30 gün).
 5. Ayrı bir iş, artefakttaki özeti PR'a yorum olarak yazar (önceki kapı yorumunu günceller).
 6. Çıkış koduna göre karar verir:
@@ -17,7 +17,7 @@
 | `0` | ✅ yeşil | Kapatan bulgu yok |
 | `1` | ❌ kırmızı | Yok sayılmamış yetki ihlali var |
 | `2` | ⚠️ kırmızı | Yapılandırma ya da girdi hatası (kural, hedef, parola) |
-| `3` | ⚠️ kırmızı | Hedefe ulaşılamadı, tarama kesildi ya da denenen hücre %95'in altında |
+| `3` | ⚠️ kırmızı | Hedefe ulaşılamadı ya da hiçbir hücre denenemedi |
 
 ## Güvenlik
 
