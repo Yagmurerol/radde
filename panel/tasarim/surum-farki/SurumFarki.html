@@ -132,11 +132,10 @@
                   <option selected>siparis.iptal · 2 değişiklik</option>
                   <option>siparis.goruntule · 1 değişiklik</option>
                 </optgroup>
-                <optgroup label="Değişiklik yok (4)">
+                <optgroup label="Değişiklik yok (3)">
                   <option>siparis.kargola</option>
-                  <option>siparis.odeme</option>
-                  <option>siparis.olustur</option>
-                  <option>iade.talep</option>
+                  <option>siparis.iade_ac</option>
+                  <option>iade.onayla</option>
                 </optgroup>
               </select>
             </label>
@@ -179,7 +178,12 @@
                   <tr>
                     <th scope="row" class="px-gutter-lg py-gutter-md font-mono text-mono-sm font-normal">odendi</th>
                     <td class="px-gutter-lg py-gutter-md border-l border-light-outline-variant text-light-on-surface-variant">İzinli → İzinli · ✅</td>
-                    <td class="px-gutter-lg py-gutter-md border-l border-light-outline-variant text-light-on-surface-variant">Yasak → Yasak · ✅</td>
+                    <td class="px-gutter-lg py-gutter-md border-l border-light-outline-variant bg-success-container">
+                      <div class="flex flex-wrap items-center gap-gutter-sm">
+                        <span class="font-semibold text-on-success-container">İzinli → Yasak</span>
+                        <span class="px-gutter-sm py-gutter-xs rounded-sm bg-success text-light-on-primary font-label text-label-sm">✅ Kapandı</span>
+                      </div>
+                    </td>
                   </tr>
                   <tr>
                     <th scope="row" class="px-gutter-lg py-gutter-md font-mono text-mono-sm font-normal">kargolandi</th>
@@ -196,16 +200,6 @@
                     <td class="px-gutter-lg py-gutter-md border-l border-light-outline-variant text-light-on-surface-variant">Yasak → Yasak · ✅</td>
                     <td class="px-gutter-lg py-gutter-md border-l border-light-outline-variant text-light-on-surface-variant">İzinli → İzinli · 🔴 süren ihlal</td>
                   </tr>
-                  <tr>
-                    <th scope="row" class="px-gutter-lg py-gutter-md font-mono text-mono-sm font-normal">iptal_edildi</th>
-                    <td class="px-gutter-lg py-gutter-md border-l border-light-outline-variant text-light-on-surface-variant">Yasak → Yasak · ✅</td>
-                    <td class="px-gutter-lg py-gutter-md border-l border-light-outline-variant bg-success-container">
-                      <div class="flex flex-wrap items-center gap-gutter-sm">
-                        <span class="font-semibold text-on-success-container">İzinli → Yasak</span>
-                        <span class="px-gutter-sm py-gutter-xs rounded-sm bg-success text-light-on-primary font-label text-label-sm">✅ Kapandı</span>
-                      </div>
-                    </td>
-                  </tr>
                 </tbody>
               </table>
             </div>
@@ -221,11 +215,11 @@
               <ul class="flex flex-col gap-gutter-sm">
                 <li class="p-gutter-sm rounded bg-light-surface-container-low border border-light-outline-variant flex flex-col gap-gutter-xs">
                   <a href="../bulgu-ayrintisi/BulguAyrintisi.html?bulgu=siparis.iptal/musteri/baskasi/kargolandi" class="font-mono text-mono-sm font-semibold break-all hover:underline">siparis.iptal/musteri/baskasi/kargolandi</a>
-                  <span class="font-body text-body-sm text-light-on-surface-variant">BOLA · Kritik · dün yasaktı, bugün izinli</span>
+                  <span class="font-body text-body-sm text-light-on-surface-variant">BOLA · Yüksek · dün yasaktı, bugün izinli</span>
                 </li>
                 <li class="p-gutter-sm rounded bg-light-surface-container-low border border-light-outline-variant flex flex-col gap-gutter-xs">
                   <a href="../bulgu-ayrintisi/BulguAyrintisi.html?bulgu=siparis.goruntule/musteri/baskasi/teslim_edildi" class="font-mono text-mono-sm font-semibold break-all hover:underline">siparis.goruntule/musteri/baskasi/teslim_edildi</a>
-                  <span class="font-body text-body-sm text-light-on-surface-variant">BOLA · Yüksek · dün yasaktı, bugün izinli</span>
+                  <span class="font-body text-body-sm text-light-on-surface-variant">BOLA · Orta · dün yasaktı, bugün izinli</span>
                 </li>
               </ul>
             </article>
@@ -237,9 +231,9 @@
               </header>
               <ul class="flex flex-col gap-gutter-sm">
                 <li class="p-gutter-sm rounded bg-light-surface-container-low border border-light-outline-variant flex flex-col gap-gutter-xs">
-                  <span class="font-mono text-mono-sm font-semibold break-all">siparis.iptal/musteri/baskasi/iptal_edildi</span>
+                  <span class="font-mono text-mono-sm font-semibold break-all">siparis.iptal/musteri/baskasi/odendi</span>
                   <span class="font-body text-body-sm text-light-on-surface-variant">BOLA · Yeniden okumada kayıt değişmedi, ihlal kapandı.</span>
-                  <a href="../bulgu-ayrintisi/BulguAyrintisi.html?rapor=eski&amp;bulgu=siparis.iptal/musteri/baskasi/iptal_edildi" class="font-label text-label-sm text-light-secondary hover:underline w-fit">Eski rapordaki ayrıntı</a>
+                  <a href="../bulgu-ayrintisi/BulguAyrintisi.html?rapor=eski&amp;bulgu=siparis.iptal/musteri/baskasi/odendi" class="font-label text-label-sm text-light-secondary hover:underline w-fit">Eski rapordaki ayrıntı</a>
                 </li>
               </ul>
             </article>
@@ -256,19 +250,19 @@
                 </li>
                 <li class="p-gutter-sm rounded bg-light-surface-container-low border border-light-outline-variant flex flex-col gap-gutter-xs">
                   <a href="../bulgu-ayrintisi/BulguAyrintisi.html?bulgu=siparis.iptal/musteri/baskasi/teslim_edildi" class="font-mono text-mono-sm font-semibold break-all hover:underline">siparis.iptal/musteri/baskasi/teslim_edildi</a>
-                  <span class="font-body text-body-sm text-light-on-surface-variant">BOLA · Kritik</span>
-                </li>
-                <li class="p-gutter-sm rounded bg-light-surface-container-low border border-light-outline-variant flex flex-col gap-gutter-xs">
-                  <a href="../bulgu-ayrintisi/BulguAyrintisi.html?bulgu=siparis.goruntule/musteri/baskasi/odendi" class="font-mono text-mono-sm font-semibold break-all hover:underline">siparis.goruntule/musteri/baskasi/odendi</a>
                   <span class="font-body text-body-sm text-light-on-surface-variant">BOLA · Yüksek</span>
                 </li>
                 <li class="p-gutter-sm rounded bg-light-surface-container-low border border-light-outline-variant flex flex-col gap-gutter-xs">
-                  <a href="../bulgu-ayrintisi/BulguAyrintisi.html?bulgu=siparis.kargola/musteri/kendisi/odendi" class="font-mono text-mono-sm font-semibold break-all hover:underline">siparis.kargola/musteri/kendisi/odendi</a>
-                  <span class="font-body text-body-sm text-light-on-surface-variant">BFLA · Kritik</span>
+                  <a href="../bulgu-ayrintisi/BulguAyrintisi.html?bulgu=siparis.goruntule/musteri/baskasi/odendi" class="font-mono text-mono-sm font-semibold break-all hover:underline">siparis.goruntule/musteri/baskasi/odendi</a>
+                  <span class="font-body text-body-sm text-light-on-surface-variant">BOLA · Orta</span>
                 </li>
                 <li class="p-gutter-sm rounded bg-light-surface-container-low border border-light-outline-variant flex flex-col gap-gutter-xs">
-                  <a href="../bulgu-ayrintisi/BulguAyrintisi.html?bulgu=siparis.odeme/satici/baskasi/olusturuldu" class="font-mono text-mono-sm font-semibold break-all hover:underline">siparis.odeme/satici/baskasi/olusturuldu</a>
-                  <span class="font-body text-body-sm text-light-on-surface-variant">BFLA · Orta</span>
+                  <a href="../bulgu-ayrintisi/BulguAyrintisi.html?bulgu=siparis.kargola/musteri/kendisi/odendi" class="font-mono text-mono-sm font-semibold break-all hover:underline">siparis.kargola/musteri/kendisi/odendi</a>
+                  <span class="font-body text-body-sm text-light-on-surface-variant">BFLA · Yüksek</span>
+                </li>
+                <li class="p-gutter-sm rounded bg-light-surface-container-low border border-light-outline-variant flex flex-col gap-gutter-xs">
+                  <a href="../bulgu-ayrintisi/BulguAyrintisi.html?bulgu=siparis.iade_ac/satici/kendisi/teslim_edildi" class="font-mono text-mono-sm font-semibold break-all hover:underline">siparis.iade_ac/satici/kendisi/teslim_edildi</a>
+                  <span class="font-body text-body-sm text-light-on-surface-variant">BFLA · Yüksek</span>
                 </li>
               </ul>
             </article>
