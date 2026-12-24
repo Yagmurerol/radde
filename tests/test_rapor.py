@@ -28,7 +28,7 @@ from radde.rapor import (
 from radde.yoksay import YoksayKaydi
 
 KOK = Path(__file__).resolve().parents[1]
-SEMA = json.loads((KOK / "docs" / "rapor.schema.json").read_text(encoding="utf-8"))
+SEMA = json.loads((KOK / "radde" / "rapor.schema.json").read_text(encoding="utf-8"))
 ORNEK = json.loads((KOK / "ornekler" / "rapor-ornek.json").read_text(encoding="utf-8"))
 KURALLAR = yukle(KOK / "ornekler" / "kurallar" / "siparis.yaml")
 BUGUN = date(2026, 12, 24)

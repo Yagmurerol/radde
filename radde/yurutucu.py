@@ -2,7 +2,7 @@
 
 Her kombinasyon (kural × rol × sahiplik × durum) için: sıfırla → hazırla → işlemi dene → kaydet.
 Bu aşamada izinli/yasak kararı yanıt koduna göre verilir (2xx = izinli); yeniden okuma ile
-doğrulama F3'te ``karar`` parametresiyle eklenir. Çıktı docs/rapor.schema.json'a uyar.
+doğrulama F3'te ``karar`` parametresiyle eklenir. Çıktı radde/rapor.schema.json'a uyar.
 """
 
 from __future__ import annotations

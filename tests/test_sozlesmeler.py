@@ -13,7 +13,7 @@ from radde.bulgu import parmak_izi, risk_hesapla, siniflandir
 from radde.kural import yukle
 
 KOK = Path(__file__).resolve().parents[1]
-SEMA = json.loads((KOK / "docs" / "rapor.schema.json").read_text(encoding="utf-8"))
+SEMA = json.loads((KOK / "radde" / "rapor.schema.json").read_text(encoding="utf-8"))
 ORNEK_YOLU = KOK / "ornekler" / "rapor-ornek.json"
 ORNEK = json.loads(ORNEK_YOLU.read_text(encoding="utf-8"))
 KURALLAR = yukle(KOK / "ornekler" / "kurallar" / "siparis.yaml")

@@ -1,6 +1,6 @@
 """JSON rapor üretimi ve maskeleme (T28).
 
-Yürütücünün (T21) çıktısından ``docs/rapor.schema.json`` şemasına uyan ``rapor.json`` üretir.
+Yürütücünün (T21) çıktısından ``radde/rapor.schema.json`` şemasına uyan ``rapor.json`` üretir.
 
 Yürütücü şunları verir:
 

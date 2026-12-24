@@ -9,6 +9,8 @@ from datetime import date
 from pathlib import Path
 
 from radde import __version__
+from radde import cikti as cikti_modulu
+from radde import rapor as rapor_modulu
 from radde.harita import tablo, tum_kombinasyonlar
 from radde.kural import KuralHatasi, eksik_uclar, yukle
 from radde.openapi import OpenAPIHatasi
@@ -82,17 +84,35 @@ def _tara(args: argparse.Namespace) -> int:
         print(
             f"Bilgi: bu taramada bulgusu olmayan yok sayma kayıtları (silinebilir): {adlar}", file=sys.stderr
         )
+    yollar = cikti_modulu.yaz(rapor, args.cikti)
+    o = cikti_modulu.ozet(rapor)
+    print(
+        f"{o['kombinasyon']} kombinasyon: "
+        + ", ".join(f"{v} {k}" for k, v in sorted(o["sonuclar"].items()))
+        + f" · {o['bulgu']} bulgu ({o['yok_sayilan']} yok sayıldı) · {rapor['tarama']['istek_sayisi']} istek"
+        + f" · {yollar['json']}"
+    )
+    return 0
+
+
+def _rapor(args: argparse.Namespace) -> int:
+    rapor = cikti_modulu.oku(args.rapor)
+    yollar = cikti_modulu.yaz(rapor, args.cikti or Path(args.rapor).parent)
+    print(f"Yazıldı: {yollar['md']}, {yollar['html']}")
+    return 0
+
+
+def _fark(args: argparse.Namespace) -> int:
+    from radde import fark as fark_modulu
+
+    f = fark_modulu.fark(cikti_modulu.oku(args.eski), cikti_modulu.oku(args.yeni))
     cikti = Path(args.cikti)
     cikti.mkdir(parents=True, exist_ok=True)
-    dosya = cikti / "rapor.json"
-    dosya.write_text(json.dumps(rapor, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    sayac: dict[str, int] = {}
-    for h in rapor["harita"]:
-        sayac[h["sonuc"]] = sayac.get(h["sonuc"], 0) + 1
+    (cikti / "fark.json").write_text(json.dumps(f, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    (cikti / "fark.md").write_text(fark_modulu.markdown(f) + "\n", encoding="utf-8")
     print(
-        f"{len(rapor['harita'])} kombinasyon: "
-        + ", ".join(f"{v} {k}" for k, v in sorted(sayac.items()))
-        + f" · {len(rapor['bulgular'])} bulgu · {rapor['tarama']['istek_sayisi']} istek · {dosya}"
+        f"{len(f['yeni_bulgular'])} yeni · {len(f['kapanan'])} kapanan · {len(f['suren'])} süren bulgu"
+        f" · {cikti / 'fark.json'}"
     )
     return 0
 
@@ -192,6 +212,17 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--yoksay", default=VARSAYILAN_DOSYA, help="Yok sayma dosyası (varsa)")
     p.set_defaults(isle=_tara)
 
+    p = alt.add_parser("rapor", help="rapor.json'dan rapor.md ve rapor.html üretir")
+    p.add_argument("rapor")
+    p.add_argument("--cikti", help="Varsayılan: rapor.json'un klasörü")
+    p.set_defaults(isle=_rapor)
+
+    p = alt.add_parser("fark", help="İki raporu karşılaştırır: yeni, kapanan, süren bulgular")
+    p.add_argument("eski")
+    p.add_argument("yeni")
+    p.add_argument("--cikti", default="raporlar")
+    p.set_defaults(isle=_fark)
+
     p = alt.add_parser("kesif", help="Her ucu her rolle dener, yetki matrisi taslağı yazar")
     p.add_argument("--hedef", required=True)
     p.add_argument("--openapi", help="Şema (verilmezse hedefin openapi adresi)")
@@ -215,7 +246,14 @@ def main(argv: list[str] | None = None) -> int:
     args = ana.parse_args(argv)
     try:
         return args.isle(args)
-    except (KuralHatasi, OpenAPIHatasi, YapilandirmaHatasi, YoksayHatasi, OSError) as e:
+    except (
+        KuralHatasi,
+        OpenAPIHatasi,
+        YapilandirmaHatasi,
+        YoksayHatasi,
+        rapor_modulu.RaporHatasi,
+        OSError,
+    ) as e:
         print(f"Hata: {e}", file=sys.stderr)
         return 1
 
