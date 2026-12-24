@@ -38,6 +38,27 @@
    - `--en-az-denenen YUZDE`: yarım kalan taramada sahte yeşili önler.
 4. Kabul edilmiş yanlış alarmları `.radde-yoksay.yaml`'a gerekçesiyle yazın (`radde yoksay`); kapıyı etkilemezler.
 
+## Yeşil ve kırmızı senaryo (T38 kabulü)
+
+| Senaryo | Sonuç | Çalıştırma |
+|---|---|---|
+| Düzeltilmiş demo API (#51) | ✅ yeşil, 168/168 hücre uyumlu, 0 bulgu, çıkış `0` | [51633498751](https://github.com/aysenurkendirci/radde/actions/runs/51633498751) |
+| Kasıtlı açık: müşteri kargolanmış siparişini iptal edebiliyor (deneme PR'ı #52, birleştirilmedi) | ❌ kırmızı, **1 DURUM bulgusu** `siparis.iptal/musteri/kendisi/kargolandi`, çıkış `1` | [51634150540](https://github.com/aysenurkendirci/radde/actions/runs/51634150540) |
+| Bilinmeyen seçenek (ilk deneme) | ⚠️ kırmızı, çıkış `2` (yapılandırma hatası) | #51'in ilk commit'i |
+
+Her üçünde de özet PR'a yorum olarak yazıldı; ikinci çalıştırma önceki yorumu güncelledi.
+
 ## Süre
 
-Ölçüm, bu iş akışının ilk çalıştırmalarından eklenecek (T38 kabulü): demo API başlatma, imaj derleme, tarama ve toplam.
+Düzeltilmiş demo API'de, `ornekler/kurallar/siparis.yaml` (168 kombinasyon, 1.370 istek), GitHub'ın `ubuntu-latest` makinesinde:
+
+| Adım | Süre |
+|---|---|
+| Demo API'yi başlatma (derleme + sağlık denetimi) | 30 sn |
+| Motor imajını derleme | 5 sn |
+| Tarama | 140 sn |
+| Diğer (checkout, özet, artefakt, durdurma) | ~5 sn |
+| **`radde kapısı` işi toplam** | **3 dk 3 sn** |
+| `radde kapısı (PR yorumu)` işi | 7 sn |
+
+Taramanın neredeyse tamamı hedef yapılandırmasındaki hız sınırından geliyor (`saniyede_istek: 10` → 1.370 istek ≈ 137 sn). Hedef yalnızca CI'daki yerel demo API olduğunda bu değer yükseltilebilir (en fazla 100); gerçek ortamlarda düşük tutulmalı.
