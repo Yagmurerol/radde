@@ -3,7 +3,8 @@
 #
 # - Hadrian ikili dosyası sürüm arşivinden indirilir, sha256 ile doğrulanır. Şablonlar ikiliye gömülü olmadığı için
 #   kaynak aynı etiketten alınır ve etiketin commit'i doğrulanır.
-# - Demo API'nin OpenAPI belgesinde "servers" yok; Hadrian temel adresi oradan aldığı için eklenir.
+# - Demo API'nin OpenAPI belgesi 3.1; Hadrian 3.0 okuyor ve temel adresi "servers"tan alıyor (belgede yok).
+#   deneyler/deney5_openapi.py anlamı değiştirmeden 3.0.3'e çevirip "servers" ekler.
 # - Veri hazırlığı ve tokenlar: deneyler/deney5_hazirla.py. Roller: ornekler/deney5/roles.yaml.
 # - Parolalar, imza anahtarı ve tokenlar her çalıştırmada üretilir, günlükte maskelenir; rapordaki
 #   Authorization başlıkları yüklemeden önce silinir.
@@ -16,7 +17,7 @@ on:
     paths:
       - .github/workflows/deney5-hadrian.yml
       - ornekler/deney5/**
-      - deneyler/deney5_hazirla.py
+      - deneyler/deney5_*.py
 
 permissions:
   contents: read
@@ -93,14 +94,10 @@ jobs:
           set -a; . ./.env; set +a
           python3 deneyler/deney5_hazirla.py http://localhost:8000
 
-      - name: OpenAPI belgesi (servers eklenmiş)
+      - name: OpenAPI belgesi (3.0.3, servers eklenmiş)
         run: |
-          curl -fsS http://localhost:8000/openapi.json | python3 -c '
-          import json, sys
-          d = json.load(sys.stdin)
-          d["servers"] = [{"url": "http://localhost:8000"}]
-          json.dump(d, open("/tmp/hadrian/openapi.json", "w"))
-          print(len(d["paths"]), "yol")'
+          curl -fsSo /tmp/hadrian/openapi-31.json http://localhost:8000/openapi.json
+          python3 deneyler/deney5_openapi.py /tmp/hadrian/openapi-31.json /tmp/hadrian/openapi.json http://localhost:8000
 
       - name: Hadrian ile tara
         id: tara
