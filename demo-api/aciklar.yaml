@@ -103,7 +103,7 @@ aciklar:
     sahip: "kendisi"
     durum: "*"
     duzeltilmis_kod: 403
-    yer: demo-api/app/routers/admin.py:48
+    yer: demo-api/app/routers/admin.py:55
   - kod: F-06
     sinif: BFLA
     uc: "GET /admin/raporlar/satis"
@@ -111,7 +111,7 @@ aciklar:
     sahip: "*"
     durum: "*"
     duzeltilmis_kod: 403
-    yer: demo-api/app/routers/admin.py:61
+    yer: demo-api/app/routers/admin.py:68
   - kod: D-01
     sinif: DURUM
     uc: "POST /siparisler/{id}/iptal"

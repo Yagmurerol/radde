@@ -7,7 +7,7 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY app ./app
-RUN useradd --create-home radde && mkdir /veri && chown radde /veri
+RUN useradd --create-home radde
 USER radde
 
 EXPOSE 8000

@@ -131,5 +131,7 @@ def test_admin_islemleri(api):
     }  # fmt: skip
     assert api.ok("admin1", "PATCH", "/admin/kullanicilar/2/rol", json={"rol": "satici"})["rol"] == "satici"
     assert api.istek("admin1", "PATCH", "/admin/kullanicilar/2/rol", json={"rol": "kral"}).status_code == 422
-    assert api.istek("admin1", "DELETE", "/admin/kullanicilar/2").status_code == 204
-    assert api.istek("admin1", "DELETE", "/admin/kullanicilar/2").status_code == 404
+    assert api.istek("admin1", "DELETE", "/admin/kullanicilar/2").status_code == 409  # siparişi var
+    assert api.istek("admin1", "DELETE", "/admin/kullanicilar/3").status_code == 409  # ürünü var
+    assert api.istek("admin1", "DELETE", "/admin/kullanicilar/6").status_code == 204
+    assert api.istek("admin1", "DELETE", "/admin/kullanicilar/6").status_code == 404

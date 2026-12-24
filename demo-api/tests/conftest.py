@@ -5,7 +5,10 @@ from __future__ import annotations
 import os
 
 # Uygulama içe aktarılmadan önce: testler gerçek .env'e ihtiyaç duymaz.
-os.environ["RADDE_DB_URL"] = "sqlite://"
+# Varsayılan: bellekte SQLite. Ortak PostgreSQL'e karşı denemek için RADDE_TEST_DB_URL verilir
+# (CI bunu yapar); testler yalnızca kendi şemasını (varsayılan "test") silip kurar.
+os.environ["RADDE_DB_URL"] = os.environ.get("RADDE_TEST_DB_URL", "sqlite://")
+os.environ["RADDE_DB_SEMA"] = os.environ.get("RADDE_TEST_DB_SEMA", "test")
 os.environ["RADDE_DEMO"] = "1"
 os.environ.setdefault("RADDE_JWT_ANAHTARI", "yalnizca-testlerde-kullanilan-imza-anahtari-0123")
 for _ad in ("musteri1", "musteri2", "satici1", "satici2", "admin1", "admin2"):

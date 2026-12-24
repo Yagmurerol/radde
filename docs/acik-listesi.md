@@ -29,8 +29,8 @@ Bu liste gereksinim analizinin **Ek A**'sıyla aynı olmalıdır. Fark çıkarsa
 | F-02 | `DELETE /admin/kullanicilar/{id}` | satici / * / * | Satıcı kullanıcı siler; izinli roller listesine yanlışlıkla satıcı eklenmiş | `403` | [admin.py:34](../demo-api/app/routers/admin.py#L34) |
 | F-03 | `POST /urunler` | musteri / * / * | Müşteri ürün ekler | `403` | [urunler.py:38](../demo-api/app/routers/urunler.py#L38) |
 | F-04 | `POST /siparisler/{id}/teslim` | musteri / kendisi / kargolandi | Müşteri kendi siparişini "teslim edildi" yapar; sipariş sahibi admin gibi kabul edilir | `403` | [siparisler.py:142](../demo-api/app/routers/siparisler.py#L142) |
-| F-05 | `PATCH /admin/kullanicilar/{id}/rol` | musteri / kendisi / * | Kullanıcı kendi rolünü değiştirir (ör. `admin` yapar); "kendisi mi" kontrolü admin kontrolünün yerine geçmiş | `403` | [admin.py:48](../demo-api/app/routers/admin.py#L48) |
-| F-06 | `GET /admin/raporlar/satis` | satici / * / * | Satıcı tüm satış raporunu görür | `403` | [admin.py:61](../demo-api/app/routers/admin.py#L61) |
+| F-05 | `PATCH /admin/kullanicilar/{id}/rol` | musteri / kendisi / * | Kullanıcı kendi rolünü değiştirir (ör. `admin` yapar); "kendisi mi" kontrolü admin kontrolünün yerine geçmiş | `403` | [admin.py:55](../demo-api/app/routers/admin.py#L55) |
+| F-06 | `GET /admin/raporlar/satis` | satici / * / * | Satıcı tüm satış raporunu görür | `403` | [admin.py:68](../demo-api/app/routers/admin.py#L68) |
 
 ## DURUM – yanlış aşamada işlem
 

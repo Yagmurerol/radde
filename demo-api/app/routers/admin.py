@@ -1,13 +1,13 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.aciklar import acik
 from app.db import oturum
 from app.guvenlik import aktif_kullanici
-from app.models import Kullanici, Siparis
+from app.models import Iade, Kullanici, Siparis, Urun
 from app.semalar import KullaniciCikti, RolGuncelle, SaticiSatisi, SatisRaporu
 
 router = APIRouter(prefix="/admin", tags=["admin"])
@@ -37,6 +37,13 @@ def kullanici_sil(id: int, k: Aktif, db: Db):
     hedef = db.get(Kullanici, id)
     if hedef is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Kayıt bulunamadı")
+    bagli = (
+        db.scalar(select(Siparis.id).where(or_(Siparis.musteri_id == id, Siparis.satici_id == id)).limit(1))
+        or db.scalar(select(Urun.id).where(Urun.satici_id == id).limit(1))
+        or db.scalar(select(Iade.id).where(or_(Iade.acan_id == id, Iade.satici_id == id)).limit(1))
+    )
+    if bagli is not None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Kullanıcının siparişi, ürünü ya da iadesi var")
     db.delete(hedef)
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)

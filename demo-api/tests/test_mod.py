@@ -75,3 +75,52 @@ def test_motor_test_verisindeki_sema_guncel(api):
     from sema_kaydet import HEDEF
 
     assert api.c.get("/openapi.json").json() == json.loads(HEDEF.read_text(encoding="utf-8"))
+
+
+def test_sifirlama_yalnizca_kendi_semasini_siler(api, monkeypatch):
+    """Ortak PostgreSQL'de iki kişi aynı anda çalışabilmeli (yalnızca RADDE_TEST_DB_URL ile çalışır)."""
+    from sqlalchemy import inspect, text
+
+    from app import db
+
+    if db.sema() is None:
+        pytest.skip("SQLite: şema yok")
+    baska = db.sema() + "_baska"
+    with db.motor().begin() as b:
+        b.execute(text(f'DROP SCHEMA IF EXISTS "{baska}" CASCADE'))
+        b.execute(text(f'CREATE SCHEMA "{baska}"'))
+        b.execute(text(f'CREATE TABLE "{baska}".isaret (id int)'))
+        b.execute(text(f'INSERT INTO "{baska}".isaret VALUES (1)'))
+    api.siparis()
+    db.sifirla()
+    with db.motor().begin() as b:
+        assert b.execute(text(f'SELECT count(*) FROM "{baska}".isaret')).scalar() == 1
+        b.execute(text(f'DROP SCHEMA "{baska}" CASCADE'))
+    assert "siparisler" in inspect(db.motor()).get_table_names(schema=db.sema())
+
+
+@pytest.mark.parametrize(
+    ("ortam", "mesaj"),
+    [
+        ({"RADDE_DB_URL": ""}, "RADDE_DB_URL tanımlı değil"),
+        (
+            {"RADDE_DB_URL": "postgresql://k:p@yerel/radde", "RADDE_DB_SEMA": ""},
+            "RADDE_DB_SEMA tanımlı değil",
+        ),
+        ({"RADDE_DB_URL": "postgresql://k:p@yerel/radde", "RADDE_DB_SEMA": "Ali; DROP"}, "küçük harf"),
+    ],
+)
+def test_veritabani_ayarlari_denetlenir(monkeypatch, ortam, mesaj):
+    from app import db
+
+    for k, v in ortam.items():
+        monkeypatch.setenv(k, v)
+    with pytest.raises(db.VeritabaniAyarHatasi, match=mesaj):
+        db.sema() if ortam.get("RADDE_DB_URL") else db._url()
+
+
+def test_neon_adresi_psycopg_suruculu_olur(monkeypatch):
+    from app import db
+
+    monkeypatch.setenv("RADDE_DB_URL", "postgresql://k:p@ep-x.neon.tech/radde?sslmode=require")
+    assert db._url() == "postgresql+psycopg://k:p@ep-x.neon.tech/radde?sslmode=require"

@@ -43,11 +43,17 @@ def parola(ad: str) -> str:
 
 
 def seed_yukle(s: Session) -> None:
+    """Tablolar yeni kurulmuşken çağrılır. Id'ler veritabanına bırakılır (PostgreSQL'de sayaç
+    ilerlesin diye); sırayla eklendikleri için belgedeki id'leri alırlar, bu da denetlenir."""
     for id_, ad, rol, adres, telefon in KULLANICILAR:
-        s.add(
-            Kullanici(
-                id=id_, ad=ad, rol=rol, parola_ozeti=parola_ozeti(parola(ad)), adres=adres, telefon=telefon
-            )
-        )
+        k = Kullanici(ad=ad, rol=rol, parola_ozeti=parola_ozeti(parola(ad)), adres=adres, telefon=telefon)
+        s.add(k)
+        s.flush()
+        if k.id != id_:
+            raise SeedHatasi(f"{ad} için id {id_} bekleniyordu, {k.id} verildi; tablolar boş değil mi?")
     for id_, satici_id, ad, fiyat in URUNLER:
-        s.add(Urun(id=id_, satici_id=satici_id, ad=ad, fiyat=fiyat))
+        u = Urun(satici_id=satici_id, ad=ad, fiyat=fiyat)
+        s.add(u)
+        s.flush()
+        if u.id != id_:
+            raise SeedHatasi(f"Ürün '{ad}' için id {id_} bekleniyordu, {u.id} verildi")
