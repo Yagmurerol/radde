@@ -9,8 +9,9 @@
 #   8 şablonun hiçbirini seçmiyor. LLM ayıklaması kapalı (requires_llm_triage v1.0.0'da kullanılmıyor).
 # - "hardcoded token" uyarıları beklenen: Hadrian bu denetimi ${...} açıldıktan sonra yapıyor.
 # - Veri hazırlığı ve tokenlar: deneyler/deney5_hazirla.py. Roller: ornekler/deney5/roles.yaml.
-# - Parolalar, imza anahtarı ve tokenlar her çalıştırmada üretilir, günlükte maskelenir; rapordaki
-#   Authorization başlıkları yüklemeden önce silinir.
+# - Parolalar, imza anahtarı ve tokenlar her çalıştırmada üretilir, günlükte maskelenir. Rapordaki Authorization ve
+#   Cookie alanları, token değerleri ve JWT'ler gizlenir. Yüklemeden önceki son denetim, gizli değer kalan dosyayı
+#   siler ve işi kırmızı yapar (yükleme adımı, önceki adım kırmızı olsa da çalışıyor).
 
 name: Deney 5 - Hadrian
 
@@ -147,14 +148,22 @@ jobs:
           MOD: ${{ matrix.mod }}
         run: |
           python3 - <<'PY'
-          import collections, json, os
+          import collections, json, os, re
           GIZLI = {"authorization", "cookie", "set-cookie"}
+          # Token başka yerlerde de görünebilir (giriş yanıtının gövdesi, ham istek metni, sorgu dizesi). Bu yüzden
+          # alan adına bakılmadan her metindeki token değerleri ve JWT biçimindeki dizgiler de gizlenir.
+          TOKENLAR = [v for k, v in os.environ.items() if k.startswith("HADRIAN_TOKEN_") and v]
+          JWT = re.compile(r"eyJ[\w-]+\.[\w-]+\.[\w-]*")
 
           def temizle(x):
               if isinstance(x, dict):
                   return {k: ("[gizlendi]" if k.lower() in GIZLI else temizle(v)) for k, v in x.items()}
               if isinstance(x, list):
                   return [temizle(v) for v in x]
+              if isinstance(x, str):
+                  for t in TOKENLAR:
+                      x = x.replace(t, "[gizlendi]")
+                  return JWT.sub("[gizlendi]", x)
               return x
 
           rapor = temizle(json.load(open("/tmp/hadrian/ham.json")))
@@ -172,6 +181,33 @@ jobs:
           open(os.environ["GITHUB_STEP_SUMMARY"], "a").write("\n".join(satirlar) + "\n")
           PY
 
+      # Son denetim: token, imza anahtarı ya da parola kalan dosya yüklenmez. Yükleme adımı !cancelled() ile önceki
+      # adım kırmızı olsa da çalıştığı için adımı kırmızı yapmak yetmez; dosya burada silinir.
+      - name: Artefaktta gizli değer kalmasın
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir -p sonuc
+          kalan=$(grep -rlE 'eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.|[Bb]earer [A-Za-z0-9._-]{20,}' sonuc/ || true)
+          degerler=()
+          for ad in $(env | grep -o '^HADRIAN_TOKEN_[A-Z0-9_]*' || true); do degerler+=("${!ad}"); done
+          if [ -f .env ]; then
+            while IFS='=' read -r ad deger; do
+              deger=${deger%$'\r'}
+              case "$ad" in *_PAROLA|RADDE_JWT_ANAHTARI) degerler+=("$deger") ;; esac
+            done < .env
+          fi
+          for deger in "${degerler[@]}"; do
+            [ -n "$deger" ] || continue   # boş değer her dosyayla eşleşirdi
+            kalan="$kalan"$'\n'"$(grep -rlF -- "$deger" sonuc/ || true)"
+          done
+          kalan=$(printf '%s\n' "$kalan" | sed '/^$/d' | sort -u)
+          if [ -n "$kalan" ]; then
+            echo "::error::Gizli değer bulundu, bu dosyalar yüklenmeyecek: $(echo $kalan)"
+            printf '%s\n' "$kalan" | xargs -r rm -f --
+            exit 1
+          fi
+          echo "Denetlendi, gizli değer yok: $(ls sonuc | tr '\n' ' ')"
+
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: ${{ !cancelled() }}
         with:
@@ -179,3 +215,7 @@ jobs:
           path: sonuc/
           if-no-files-found: warn
           retention-days: 30
+
+      - name: Demo API'yi durdur
+        if: always()
+        run: docker compose down
