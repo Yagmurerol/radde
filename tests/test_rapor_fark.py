@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from radde import fark, rapor
+from radde import cikti, fark
 from radde.cli import main
 
 ORNEK_YOLU = Path(__file__).resolve().parents[1] / "ornekler" / "rapor-ornek.json"
@@ -16,8 +16,8 @@ ORNEK = json.loads(ORNEK_YOLU.read_text(encoding="utf-8"))
 
 
 def test_ornek_rapor_dogrulanir():
-    rapor.dogrula(ORNEK)
-    o = rapor.ozet(ORNEK)
+    cikti.dogrula(ORNEK)
+    o = cikti.ozet(ORNEK)
     assert (o["bulgu"], o["yok_sayilan"]) == (7, 1)
     assert o["sinif"] == {"BOLA": 4, "BFLA": 2, "DURUM": 1}
 
@@ -35,15 +35,15 @@ def test_maskelenmemis_token_reddedilir(yol, deger):
     for p in yol[:-1]:
         hedef = hedef[p]
     hedef[yol[-1]] = deger
-    with pytest.raises(rapor.RaporHatasi, match="maskelenmemiş"):
-        rapor.dogrula(bozuk)
+    with pytest.raises(cikti.RaporHatasi, match="maskelenmemiş"):
+        cikti.dogrula(bozuk)
 
 
 def test_semaya_uymayan_rapor_yazilmaz(tmp_path):
     bozuk = copy.deepcopy(ORNEK)
     bozuk["bulgular"][0]["sinif"] = "XSS"
-    with pytest.raises(rapor.RaporHatasi, match="şemaya uymuyor"):
-        rapor.yaz(bozuk, tmp_path)
+    with pytest.raises(cikti.RaporHatasi, match="şemaya uymuyor"):
+        cikti.yaz(bozuk, tmp_path)
     assert list(tmp_path.iterdir()) == []
 
 
@@ -61,7 +61,7 @@ class _Denetci(HTMLParser):
 
 
 def test_markdown_ve_html_ornekten_uretilir(tmp_path):
-    yollar = rapor.yaz(ORNEK, tmp_path)
+    yollar = cikti.yaz(ORNEK, tmp_path)
     md = yollar["md"].read_text(encoding="utf-8")
     assert "**7 bulgu** (+1 yok sayıldı)" in md
     assert "| `kargolandi` | Yasak → İzinli 🔴 | Yasak → İzinli 🔴 |" in md
@@ -77,7 +77,7 @@ def test_markdown_ve_html_ornekten_uretilir(tmp_path):
 def test_html_kacis():
     r = copy.deepcopy(ORNEK)
     r["bulgular"][0]["kanit"]["istek"]["yol"] = "/siparisler/<script>alert(1)</script>"
-    assert "<script>alert" not in rapor.html_rapor(r)
+    assert "<script>alert" not in cikti.html_rapor(r)
 
 
 def _duzeltilmis_surum():

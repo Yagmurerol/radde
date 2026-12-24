@@ -203,8 +203,8 @@ def test_ornek_yetki_matrisi_guncel():
 
 def test_surum_farki_duzeltilmisten_acikliya(raporlar):
     """T34 kabul: düzeltilmiş ve açıklı raporlar karşılaştırılınca açıklar yeni bulgu olarak çıkar."""
+    from radde.cikti import dogrula
     from radde.fark import fark
-    from radde.rapor import dogrula
 
     for r in raporlar.values():
         dogrula(r)
