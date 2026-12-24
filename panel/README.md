@@ -14,5 +14,8 @@ Rapor yükleme: sürükle-bırak, dosya seç, "Örnek raporu yükle" (`ornekler/
 | Ekran | Kart | Adres |
 |---|---|---|
 | Rapor yükleme ve özet | T31 | `#/yukle` |
+| Radde Haritası | T32 | `#/harita` |
+| Bulgu ayrıntısı ve yanlış alarm | T33 | `#/bulgu?pi=<parmak-izi>` |
+| Sürüm farkı | T35 | `#/fark` |
 
 Tasarımlar: [tasarim/](tasarim/). Rapor biçimi: [docs/sozlesmeler.md](../docs/sozlesmeler.md).
