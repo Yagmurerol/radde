@@ -240,6 +240,36 @@
     "istek": 1370,
     "hiz": 10,
     "sinir_sn": 600,
-    "en_fazla_istek": 5318
+    "en_fazla_istek": 5318,
+    "hiz_calistirma": 51652766010,
+    "kapasite": [
+      {
+        "hiz": 10,
+        "istek": 2530,
+        "tara_sn": 254,
+        "is_sn": 300,
+        "istek_sn": 10.0,
+        "verim": 100,
+        "en_fazla_istek": 5510
+      },
+      {
+        "hiz": 50,
+        "istek": 2530,
+        "tara_sn": 58,
+        "is_sn": 102,
+        "istek_sn": 44.5,
+        "verim": 89,
+        "en_fazla_istek": 24519
+      },
+      {
+        "hiz": 100,
+        "istek": 2530,
+        "tara_sn": 35,
+        "is_sn": 77,
+        "istek_sn": 74.5,
+        "verim": 74,
+        "en_fazla_istek": 41049
+      }
+    ]
   }
 }

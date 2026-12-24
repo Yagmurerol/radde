@@ -91,6 +91,12 @@ def test_ci_modeli():
     assert deney3.en_fazla_istek(30, 40, 0.1) == 0
 
 
+def test_kapasite_verim_ve_sinirda_sigan_istek():
+    k = deney3.kapasite([{"hiz": 100, "istek_sn": 74.5}, {"hiz": 10, "istek_sn": 10.0}], 49, 600)
+    assert [(x["verim"], x["en_fazla_istek"]) for x in k] == [(74, 41049), (100, 5510)]
+    assert k[0]["hiz"] == 100  # ölçüm alanları korunur
+
+
 def test_markdown_ozet_ve_tablolar():
     TEMIZ = {"bulgu": 0, "denenemedi": 0}
     s = {
@@ -109,7 +115,11 @@ def test_markdown_ozet_ve_tablolar():
         "dogru": {"istek_kombinasyon": 8.6, "sabit": 20.0, "en_buyuk_artik": 0.0},
         "ci": {
             "sabit_sn": 49, "sabit_sn_ort": 44.0, "istek_basi_sn": 0.1036, "olcumler": deney3.CI_OLCUMLERI,
-            "istek": 1370, "hiz": 10, "sinir_sn": 600, "en_fazla_istek": 5318,
+            "istek": 1370, "hiz": 10, "sinir_sn": 600, "en_fazla_istek": 5318, "hiz_calistirma": 1,
+            "kapasite": deney3.kapasite(
+                [{"hiz": 10, "istek": 2530, "tara_sn": 254, "is_sn": 300, "istek_sn": 10.0},
+                 {"hiz": 100, "istek": 2530, "tara_sn": 35, "is_sn": 77, "istek_sn": 74.5}], 49, 600,
+            ),
         },
     }  # fmt: skip
     md = deney3.markdown(s)
@@ -118,3 +128,6 @@ def test_markdown_ozet_ve_tablolar():
     assert "| `k.iki` | `GET /k/{id}/x` | 2 | 12 | 90 | 7,5 | 186 |" in md  # birikimli: 100 + (90 - 4)
     assert "**5.318** istek" in md and "(eşit)" in md
     assert "kombinasyon başına **8,60** istek" in md and "× 0,104 sn" in md  # Türkçe ondalık
+    assert "| 100 | 2.530 | 74,5 | %74 | 35 sn | 1 dk 17 sn | 41.049 |" in md
+    # 49 + 2530 × 0,1036 = 311 sn tahmin, 300 sn ölçülen
+    assert "model 5 dk 11 sn diyor, ölçülen iş 5 dk 00 sn (model 11 sn ihtiyatlı)" in md

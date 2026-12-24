@@ -17,7 +17,8 @@ Kullanım (repo kökünden, demo-api bağımlılıkları kurulu):
 
     python deneyler/deney3.py            # docs/deneyler/deney3.json ve deney3.md'yi yazar
 
-Saf fonksiyonlar (``sanal_rollerle``, ``dogru_uydur``, ``ci_suresi``, ``en_fazla_istek``) tests/test_deney3.py'de.
+Saf fonksiyonlar (``sanal_rollerle``, ``dogru_uydur``, ``ci_suresi``, ``en_fazla_istek``, ``kapasite``)
+tests/test_deney3.py'de.
 """
 
 from __future__ import annotations
@@ -53,6 +54,16 @@ CI_OLCUMLERI: list[dict[str, Any]] = [
 CI_ISTEK = 1370
 GIRIS = ("POST", "/auth/giris")  # hedef-demo.yaml: kullanıcıların giriş ucu
 CI_HIZ = 10
+
+# Yüksek hızlarda CI kapasitesi: .github/workflows/deney3-ci.yml (#62), çalıştırma 51652766010. Kapıyla aynı
+# ortam, düzeltilmiş demo API, ornekler/kurallar/demo-tam.yaml, --en-az-denenen 100 (üçünde de çıkış 0, 0 bulgu).
+# "istek_sn": motorun rapordaki süresiyle gerçek istek/sn; "tara_sn" ve "is_sn" GitHub'ın adım süreleri.
+CI_HIZ_OLCUMLERI: list[dict[str, Any]] = [
+    {"hiz": 10, "istek": 2530, "tara_sn": 254, "is_sn": 300, "istek_sn": 10.0},
+    {"hiz": 50, "istek": 2530, "tara_sn": 58, "is_sn": 102, "istek_sn": 44.5},
+    {"hiz": 100, "istek": 2530, "tara_sn": 35, "is_sn": 77, "istek_sn": 74.5},
+]
+CI_HIZ_CALISTIRMA = 51652766010
 
 
 # ---------------------------------------------------------------- saf fonksiyonlar
@@ -127,6 +138,18 @@ def ci_sabiti(olcumler: list[Mapping[str, Any]]) -> dict[str, float]:
 def ci_suresi(istek: int, sabit_sn: float, istek_basi_sn: float) -> float:
     """``radde kapısı`` işinin süresi (sn): tarama dışı adımlar + istek × istek başına süre."""
     return sabit_sn + istek * istek_basi_sn
+
+
+def kapasite(olcumler: list[Mapping[str, Any]], sabit_sn: float, sinir_sn: float) -> list[dict[str, Any]]:
+    """Her hız için gerçek istek/sn ile sınırda sığan en çok istek ve hız sınırına göre verim (%)."""
+    return [
+        {
+            **o,
+            "verim": round(100 * o["istek_sn"] / o["hiz"]),
+            "en_fazla_istek": en_fazla_istek(sinir_sn, sabit_sn, 1 / o["istek_sn"]),
+        }
+        for o in olcumler
+    ]
 
 
 def en_fazla_istek(sinir_sn: float, sabit_sn: float, istek_basi_sn: float) -> int:
@@ -247,6 +270,8 @@ def calistir() -> dict[str, Any]:
             "hiz": CI_HIZ,
             "sinir_sn": CI_SINIRI_SN,
             "en_fazla_istek": en_fazla_istek(CI_SINIRI_SN, ci["sabit_sn"], ci["istek_basi_sn"]),
+            "hiz_calistirma": CI_HIZ_CALISTIRMA,
+            "kapasite": kapasite(CI_HIZ_OLCUMLERI, ci["sabit_sn"], CI_SINIRI_SN),
         },
     }
     print("Süreler (uygulamanın içinden, bu makine; JSON'a yazılmaz):")
@@ -297,6 +322,9 @@ def markdown(s: Mapping[str, Any]) -> str:
         f"`radde kapısı` işi = {sabit} sn sabit + istek × {_ondalik(ib, 3)} sn.",
         f"- 10 dakika sınırında tarama en çok **{_sayi(ci['en_fazla_istek'])}** istek atabilir "
         f"(≈ {_sayi(ci['en_fazla_istek'] / d['istek_kombinasyon'])} kombinasyon).",
+        f"- Hız sınırı {max(ci['kapasite'], key=lambda k: k['hiz'])['hiz']}'e çıkarılınca CI'daki gerçek hız "
+        f"{_ondalik(max(ci['kapasite'], key=lambda k: k['hiz'])['istek_sn'])} istek/sn'de kalıyor (motor ve demo API "
+        f"aynı runner'da); tam kural dosyasının kapı işi {_dk(max(ci['kapasite'], key=lambda k: k['hiz'])['is_sn'])}.",
         "",
         "## Rol sayısı",
         "",
@@ -372,6 +400,34 @@ def markdown(s: Mapping[str, Any]) -> str:
         f"**hız sınırı** belirliyor. Model: iş = {sabit} sn (tarama dışı adımların en kötüsü; ortalama "
         f"{_ondalik(ci['sabit_sn_ort'])} sn) + istek × {_ondalik(ib, 4)} sn (ölçülen en yavaş istek başı süre).",
         "",
+        "### Yüksek hızlarda CI kapasitesi",
+        "",
+        f"Tam kural dosyası CI'da üç hız sınırında tarandı (`.github/workflows/deney3-ci.yml`, çalıştırma "
+        f"{ci['hiz_calistirma']}; düzeltilmiş demo API, `--en-az-denenen 100`, üçünde de çıkış `0`):",
+        "",
+        "| `saniyede_istek` | İstek | Gerçek istek/sn | Verim | Tarama | İş toplamı | 10 dakikada en çok istek |",
+        "|---|---|---|---|---|---|---|",
+    ]
+    for k in ci["kapasite"]:
+        satirlar.append(
+            f"| {k['hiz']} | {_sayi(k['istek'])} | {_ondalik(k['istek_sn'])} | %{k['verim']} | {k['tara_sn']} sn | "
+            f"{_dk(k['is_sn'])} | {_sayi(k['en_fazla_istek'])} |"
+        )
+    on = next(k for k in ci["kapasite"] if k["hiz"] == ci["hiz"])
+    yuz = max(ci["kapasite"], key=lambda k: k["hiz"])
+    tahmin = ci_suresi(on["istek"], sabit, ib)
+    satirlar += [
+        "",
+        f"Sınır sütunu her hızın kendi gerçek istek/sn'sinden ve {sabit} sn sabitten hesaplandı. Özetteki "
+        f"{_sayi(ci['en_fazla_istek'])} istek ise kapının beş çalıştırmasının en yavaş istek başı süresinden "
+        "(ihtiyatlı) geliyor.",
+        "",
+        f"- **Model doğrulandı:** {ci['hiz']} istek/sn'de {_sayi(on['istek'])} istek için model {_dk(tahmin)} "
+        f"diyor, ölçülen iş {_dk(on['is_sn'])} (model {round(tahmin - on['is_sn'])} sn ihtiyatlı).",
+        f"- **Yüksek hızda sınırı motor ve demo API koyuyor:** {yuz['hiz']} istek/sn istendiğinde gerçek hız "
+        f"{_ondalik(yuz['istek_sn'])} istek/sn (%{yuz['verim']}). İkisi aynı runner'da çalışıyor; her istek "
+        "sırayla atılıyor.",
+        "",
         "## Tartışma: 10 dakika kabul edilebilir mi?",
         "",
         f"- Bugünkü kapı ({_sayi(ci['istek'])} istek) ~3 dakika; tam kural dosyası "
@@ -380,11 +436,13 @@ def markdown(s: Mapping[str, Any]) -> str:
         f"{max((r['rol'] for r in s['rol_sayisi'] if ci_suresi(r['istek'], sabit, ib) <= ci['sinir_sn']), default='—')}"
         " role kadar sığıyor (6 rolde pay yarım dakikadan az); daha büyük API'lerde kural sayısı ve durum "
         "derinliği büyüdükçe sınır aşılır.",
-        "- Süre neredeyse tamamen hız sınırından geldiği için en büyük kaldıraç `saniyede_istek`. Hedef yalnızca "
-        "CI'daki yerel demo API olduğunda yükseltilebilir; gerçek ortamlarda düşük tutulmalı. Yüksek hızlarda CI'daki "
-        "gerçek kapasite (motor ve demo API) ayrıca ölçülecek (T41 2/2).",
-        "- Kombinasyon sayısı kural, rol, sahiplik ve durum sayılarının çarpımı olduğu için, sınıra yaklaşan projelerde PR'da yalnızca değişen "
-        "kaynağın kurallarını, `main`'de tam dosyayı taramak (ve `--yalniz-yeni` ile eski bulguları ayırmak) "
+        f"- En büyük kaldıraç `saniyede_istek`: {ci['hiz']} → {yuz['hiz']} tam kural dosyasının kapı işini "
+        f"{_dk(on['is_sn'])}'den **{_dk(yuz['is_sn'])}**'ye indiriyor; 10 dakikaya sığan istek "
+        f"{_sayi(on['en_fazla_istek'])}'den **{_sayi(yuz['en_fazla_istek'])}**'e çıkıyor. Bu yalnızca hedef "
+        "CI'daki yerel demo API olduğunda yapılmalı; gerçek (paylaşılan) ortamlarda hız düşük tutulur ve süre "
+        "hız sınırıyla belirlenir.",
+        "- Kombinasyon sayısı kural, rol, sahiplik ve durum sayılarının çarpımı olduğu için, sınıra yaklaşan "
+        "projelerde PR'da yalnızca değişen kaynağın kurallarını, `main`'de tam dosyayı taramak (ve `--yalniz-yeni` ile eski bulguları ayırmak) "
         "makul bir bölüştürme.",
         "",
         "## Geçerlilik sınırları",
@@ -393,9 +451,11 @@ def markdown(s: Mapping[str, Any]) -> str:
         "işlemlerinde durum her seferinde yeniden okunur, okuma işlemlerinde başarılı yanıt izinli bir kullanıcının "
         "yanıtıyla karşılaştırılır. Farklı izinleri olan gerçek bir rol bu yüzden birkaç istek farklı ekleyebilir; "
         "kombinasyon başına istek bir **ortalama**dır.",
-        "- İstek sayıları uygulamanın içinden ölçüldü; ağ üzerinden aynı tarama aynı isteği atar, yalnızca süre değişir.",
-        "- CI süreleri tek bir runner türünden (`ubuntu-latest`) ve tek kural dosyasından; yüksek hızlardaki ölçüm "
-        "T41 2/2'de.",
+        "- İstek sayıları uygulamanın içinden ölçüldü. `radde tara` komutu taramadan önce bütün kullanıcıları giriş "
+        "yaptırdığı için (T37) ağ üzerinden bir giriş isteği fazla atar (CI'da 2.530, burada 2.529); süre farkı "
+        "ihmal edilebilir.",
+        "- CI süreleri tek bir runner türünden (`ubuntu-latest`), her hız için tek çalıştırmadan; runner'lar "
+        "arasında birkaç saniyelik oynama var (kapının beş çalıştırmasında tarama 138–142 sn).",
     ]
     return "\n".join(satirlar) + "\n"
 
