@@ -43,7 +43,7 @@ SIPARIS: dict[str, Islem] = {
     "iptal": Islem(
         "iptal_edildi",
         (
-            _i("musteri", True, "olusturuldu", "odendi"),
+            _i("musteri", True, "olusturuldu", "odendi", "kargolandi"),  # DENEME: kasıtlı açık
             _i("admin", False, "olusturuldu", "odendi", "kargolandi", "teslim_edildi"),
         ),
     ),
