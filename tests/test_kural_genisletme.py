@@ -135,6 +135,8 @@ K = ("kurallar", 0)
         ((*K, "risk"), "kritik", "'risk'"),
         ((*K, "uc"), "POST siparisler", "METOT /yol"),
         ((*K, "aciklama"), "yazım hatası", "bilinmeyen alan"),
+        ((*K, "izin"), {"rol": "admin", "sahip": "kendisi"}, "'admin' rolünün bu kaynakta sahipliği yok"),
+        ((*S, "gecisler", "kargolandi", "sahip"), "kendisi", "'satici' rolünün bu kaynakta sahipliği yok"),
     ],
 )
 def test_gecersiz_yeni_alanlar(yol, deger, mesaj):

@@ -276,6 +276,10 @@ def _kaynak_tanimi(
             sahip = g.get("sahip", "herhangi")
             if sahip not in SAHIPLIKLER:
                 raise KuralHatasi(f"{gy}: 'sahip' şunlardan biri olmalı: {', '.join(SAHIPLIKLER)}")
+            if sahip != "herhangi" and sahipler and g["rol"] not in sahipler:
+                raise KuralHatasi(
+                    f"{gy}: '{g['rol']}' rolünün bu kaynakta sahipliği yok; 'sahip' yazılmamalı"
+                )
             gecisler[hedef] = Gecis(
                 hedef=hedef,
                 onceki=g["onceki"],
@@ -314,6 +318,22 @@ def _basari(ham: Any, yer: str) -> Basari:
     ):
         raise KuralHatasi(f"{yer} basari: 'kod' HTTP yanıt kodu ya da listesi olmalı")
     return Basari(kodlar=tuple(kodlar))
+
+
+def _sahiplik_tanimli_mi(tanim: KaynakTanimi, kosullar: tuple[Kosul, ...], yer: str) -> None:
+    """``sahipler`` tanımlıysa, listede olmayan rol için ``sahip: kendisi/baskasi`` yazılamaz
+    (docs/sozlesmeler.md, "Sahipliği olmayan roller")."""
+    if not tanim.sahipler:
+        return
+    for i, k in enumerate(kosullar, start=1):
+        if k.sahip == "herhangi":
+            continue
+        sahipsiz = sorted(k.roller - set(tanim.sahipler))
+        if sahipsiz:
+            raise KuralHatasi(
+                f"{yer} izin[{i}]: '{', '.join(sahipsiz)}' rolünün bu kaynakta sahipliği yok "
+                f"('sahipler'de değil); 'sahip' yazılmamalı"
+            )
 
 
 def tum_uclar(ks: KuralSeti) -> list[tuple[str, str]]:
@@ -393,6 +413,7 @@ def ayristir(veri: Any) -> KuralSeti:
             _kosul(k, set(roller), set(kaynaklar[kaynak]), f"{yer} izin[{j}]")
             for j, k in enumerate(ham_kosullar, start=1)
         )
+        _sahiplik_tanimli_mi(tanimlar[kaynak], kosullar, yer)
         risk = ham.get("risk")
         if risk is not None and risk not in RISKLER:
             raise KuralHatasi(f"{yer}: 'risk' şunlardan biri olmalı: {', '.join(RISKLER)}")
