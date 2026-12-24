@@ -185,7 +185,8 @@ def calistir() -> dict[str, Any]:
                 karar=karar_fonksiyonu(VARSAYILAN_YONTEM, kurallar, o),
                 karsilastirma_yontemi=YONTEMLER[VARSAYILAN_YONTEM],
             )
-            sureler[mod] = round(time.monotonic() - basla, 1)
+            # 5 saniyeye yuvarlanır: yeniden çalıştırmak her seferinde fark üretmesin.
+            sureler[mod] = int(5 * round((time.monotonic() - basla) / 5))
             taslaklar[mod] = kesfet(sema_uclari, o, list(kurallar.roller))
 
     kesif = kesif_aciklari(taslaklar["acikli"], taslaklar["duzeltilmis"], aciklar)
@@ -248,7 +249,7 @@ def markdown(s: dict[str, Any]) -> str:
         f"**Ortam:** {o['motor']} · kurallar `{o['kural_dosyasi']}` ({o['kombinasyon']} kombinasyon) · "
         f"yöntem `{o['yontem']}` · demo API uygulamanın içinden, bellekte SQLite · "
         f"istek: açıklı {o['istek']['acikli']}, düzeltilmiş {o['istek']['duzeltilmis']} · "
-        f"süre: açıklı {o['sure_sn']['acikli']} sn, düzeltilmiş {o['sure_sn']['duzeltilmis']} sn",
+        f"süre (5 sn'ye yuvarlı): açıklı ~{o['sure_sn']['acikli']} sn, düzeltilmiş ~{o['sure_sn']['duzeltilmis']} sn",
         "",
         "## Sonuç",
         "",
