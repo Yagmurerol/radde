@@ -1,8 +1,8 @@
 name: CI
 
 on:
+  # Her PR'da çalışır: üst üste kurulu PR'ların (tabanı main olmayan) testleri de görünsün.
   pull_request:
-    branches: [main]
   push:
     branches: [main]
   workflow_dispatch:
