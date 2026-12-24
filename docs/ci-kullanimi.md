@@ -48,7 +48,6 @@
 | Düzeltilmiş demo API (#51, `siparis.yaml`) | ✅ yeşil, 168/168 hücre uyumlu, 0 bulgu, çıkış `0` | [51633498751](https://github.com/aysenurkendirci/radde/actions/runs/51633498751) |
 | Kasıtlı açık: müşteri kargolanmış siparişini iptal edebiliyor (deneme PR'ı #52, birleştirilmedi) | ❌ kırmızı, **1 DURUM bulgusu** `siparis.iptal/musteri/kendisi/kargolandi`, çıkış `1` | [51634150540](https://github.com/aysenurkendirci/radde/actions/runs/51634150540) |
 | Bilinmeyen seçenek (ilk deneme) | ⚠️ kırmızı, çıkış `2` (yapılandırma hatası) | #51'in ilk commit'i |
-
 | Düzeltilmiş demo API, tam kural seti (`demo-tam.yaml`, `hedef-ci.yaml`, `--en-az-denenen 100`) | ✅ yeşil, 294/294 hücre uyumlu, 0 bulgu, çıkış `0` | [51664051679](https://github.com/aysenurkendirci/radde/actions/runs/51664051679) |
 
 İlk üçü kapı yalnızca `siparis.yaml` ile tararken alındı. Her üçünde de özet PR'a yorum olarak yazıldı; ikinci çalıştırma önceki yorumu güncelledi.
