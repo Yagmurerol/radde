@@ -107,6 +107,8 @@ jobs:
         run: |
           mkdir -p sonuc
           cp ornekler/deney5/auth.yaml /tmp/hadrian/auth.yaml && chmod 600 /tmp/hadrian/auth.yaml
+          once=$(docker compose logs --no-log-prefix demo-api | wc -l)   # hazırlığın istekleri bu satıra kadar
+          echo "once=$once" >> "$GITHUB_OUTPUT"
           basla=$(date +%s)
           set +e
           /tmp/hadrian/hadrian test rest \
@@ -124,6 +126,20 @@ jobs:
           test -s /tmp/hadrian/ham.json
           # Şablon yüklenmediyse tarama boş geçer ama çıkış kodu 0 olur; bunu hata say.
           ! grep -q 'Loaded 0 templates' /tmp/hadrian/hadrian.log
+
+      # Demo API'nin erişim günlüğü (zaman damgalı; metot, yol, durum kodu): Hadrian'ın bulgu olmayanlar dahil bütün
+      # isteklerinin sırası. Durum bağımlı açıkları eşlemek için kaydın her istekten önceki durumu buradan çıkarılır.
+      # Günlükte token yok; sağlık denetimi istekleri atılır.
+      - name: Demo API istek günlüğü
+        if: ${{ !cancelled() && steps.tara.outputs.once != '' }}
+        env:
+          ONCE: ${{ steps.tara.outputs.once }}
+          MOD: ${{ matrix.mod }}
+        run: |
+          docker compose logs --timestamps --no-log-prefix demo-api | tail -n +$((ONCE + 1)) \
+            | grep -v 'GET /saglik' > "sonuc/demo-api-${MOD}.log" || true
+          echo "Hadrian isteği: $(grep -c 'HTTP/1.1"' "sonuc/demo-api-${MOD}.log")"
+          ! grep -qiE 'bearer|eyJ' "sonuc/demo-api-${MOD}.log"
 
       - name: Raporu temizle ve özetle
         if: ${{ !cancelled() && steps.tara.outputs.kod != '' }}
