@@ -16,12 +16,19 @@ ACIKLAR = [
 ]
 
 
-def hucre(kural, beklenen, sonuc):
-    return {"kural": kural, "beklenen": beklenen, "sonuc": sonuc}
+def hucre(kural, beklenen, sonuc, rol="diger", sahip="kendisi", durum="success"):
+    return {"kural": kural, "beklenen": beklenen, "sonuc": sonuc, "rol": rol, "sahip": sahip, "durum": durum}
 
 
-def rapor(*hucreler):
-    return {"harita": list(hucreler), "bulgular": []}
+def rapor(*hucreler, siniflar=None):
+    """``siniflar``: kural -> raporlanan sınıf; her ihlal hücresi için o sınıfta bir bulgu yazılır."""
+    siniflar = siniflar or {}
+    bulgular = [
+        {"kural": h["kural"], "sinif": siniflar.get(h["kural"], "BOLA")}
+        for h in hucreler
+        if h["sonuc"] == "ihlal"
+    ]
+    return {"harita": list(hucreler), "bulgular": bulgular}
 
 
 def test_recall_ve_yanlis_alarm():
@@ -49,6 +56,31 @@ def test_recall_ve_yanlis_alarm():
     satir = {a["kod"]: a for a in s["aciklar"]}
     assert satir["A-2"]["duzeltilmis_ihlal"] == 1 and satir["A-4"]["kapsam"] == "kural yazılamadı"
     assert satir["A-4"]["neden"] == "biçim" and "acikli_ihlal" not in satir["A-4"]
+    # A-3 açıklı modda kaçırıldı, düzeltilmiş modda ihlal verdi: kuralı iki modu ayırt etmiyor.
+    assert s["ayirt_edilemeyen"] == ["A-3"] and satir["A-3"]["kapsam"] == "ayırt edilemedi"
+    assert s["yanlis_sinif"] == ["A-2"]  # BFLA belgelenmiş, BOLA raporlandı
+
+
+def test_iki_modda_ayni_ihlali_veren_acik_bulunan_sayilmaz():
+    """VAmPI V-02 durumu: kural düzeltilmiş modda da aynı ihlali veriyor, açıklı moddaki ihlal kanıt değil."""
+    iki_hucre = [hucre("k.oku", "yasak", "ihlal", sahip=s) for s in ("kendisi", "baskasi")]
+    s = deney4.olc(rapor(*iki_hucre), rapor(*iki_hucre), ACIKLAR[:1], [])
+    assert s["bulunan"] == [] and s["ayirt_edilemeyen"] == ["A-1"]
+    assert (s["recall_kapsanan"], s["recall_hepsi"]) == (0.0, 0.0)
+    a = s["aciklar"][0]
+    assert (a["acikli_ihlal"], a["acikli_ihlal_tekil"], a["duzeltilmis_ihlal_tekil"]) == (2, 1, 1)
+    ya = s["yanlis_alarm"]  # kendisi/baskasi aynı kullanıcı: iki hücre, tek (rol, durum)
+    assert (ya["hucre"], ya["hucre_tekil"], ya["denenen_yasak_hucre_tekil"]) == (2, 1, 1)
+
+
+def test_dogru_sinif_ve_bayraga_bagli_olmayan_acik():
+    acikli = rapor(
+        hucre("k.oku", "yasak", "ihlal"), hucre("k.liste", "yasak", "ihlal"), siniflar={"k.liste": "BFLA"}
+    )
+    duzeltilmis = rapor(hucre("k.oku", "yasak", "uyumlu"), hucre("k.liste", "yasak", "ihlal"))
+    s = deney4.olc(acikli, duzeltilmis, ACIKLAR[:2], [])
+    assert s["bulunan"] == ["A-1", "A-2"] and s["ayirt_edilemeyen"] == [] and s["yanlis_sinif"] == []
+    assert s["yanlis_alarm"]["hucre"] == 0  # A-2 düzeltilmiş modda da var: doğru bulgu
 
 
 def test_duzeltilmis_mod_yoksa_yanlis_alarm_olculmez():
@@ -62,13 +94,14 @@ def test_markdown_kural_yazilamayani_ve_bulgulari_gosterir():
     s = deney4.olc(acikli, rapor(hucre("k.oku", "yasak", "uyumlu")), [ACIKLAR[0], ACIKLAR[3]], [])
     s.update(
         radde="0.1.0", imaj="x@sha256:0", kurallar="k.yaml", kural_sayisi=1, kombinasyon=1, yontem="kod",
-        calisma={m: {"istek": 1, "sure_sn": 5, "tarama_denemesi": 1} for m in ("acikli", "duzeltilmis")},
+        calisma={m: {"istek": 1, "tarama_denemesi": 1} for m in ("acikli", "duzeltilmis")},
         yetki_disi=["SQLi"], kontrol_kurallari=[],
         bulgular={"acikli": ["k.oku/diger/kendisi/success"], "duzeltilmis": []},
         siniflar={"acikli": {"BFLA": 1}, "duzeltilmis": {}},
     )  # fmt: skip
     md = deney4.markdown(s)
-    assert "| A-4 | d | BFLA | yazılamadı |" in md and "- **A-4:** biçim" in md
+    assert "| A-4 | d | BFLA | — | yazılamadı |" in md and "- **A-4:** biçim" in md
+    assert "| A-1 | a | BOLA | BOLA | `k.oku` | 1 (1) | 0 (0) | bulundu |" in md
     assert "- `k.oku/diger/kendisi/success`" in md and "Düzeltilmiş (vulnerable=0): yok" in md
     assert md.endswith("\n") and "\r" not in md
 

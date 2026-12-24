@@ -88,6 +88,16 @@ def _ihlaller(rapor: Mapping[str, Any], kural: str) -> list[dict]:
     return [h for h in rapor["harita"] if h["kural"] == kural and h["sonuc"] == "ihlal"]
 
 
+def _tekil(hucreler: list[Mapping[str, Any]]) -> int:
+    """Sahiplikten bağımsız (rol, durum) sayısı. Kaynaklarda ``sahipler`` yokken ``kendisi`` ve ``baskasi``
+    aynı kullanıcıyla denenir (T20), her sonuç iki hücrede görünür."""
+    return len({(h.get("rol"), h.get("durum")) for h in hucreler})
+
+
+def _raporlanan_sinif(rapor: Mapping[str, Any], kural: str) -> list[str]:
+    return sorted({b["sinif"] for b in rapor["bulgular"] if b["kural"] == kural})
+
+
 def olc(
     acikli: Mapping[str, Any],
     duzeltilmis: Mapping[str, Any] | None,
@@ -97,8 +107,10 @@ def olc(
     """İki moddan ölçümler.
 
     - Açıklı modda: kuralı yazılabilen açıkların kaçında o kuralda en az bir ihlal var (recall).
-    - Düzeltilmiş modda: açık yoksa (``duzeltilmis: False``) ya da kontrol kuralıysa her ihlal hücresi yanlış
-      alarmdır. Açık düzeltilmiş modda da varsa (``duzeltilmis: True``) ihlal doğru bulgudur.
+    - **Ayırt edilemeyen:** açık düzeltilmiş modda yokken (``duzeltilmis: False``) kuralı orada da ihlal
+      veriyorsa, açıklı moddaki ihlal açığın kanıtı sayılamaz; açık ``bulunan``'a girmez.
+    - Düzeltilmiş modda: açık yoksa ya da kontrol kuralıysa her ihlal hücresi yanlış alarmdır. Açık düzeltilmiş
+      modda da varsa (``duzeltilmis: True``) ihlal doğru bulgudur.
     """
     satirlar = []
     for a in aciklar:
@@ -106,18 +118,33 @@ def olc(
         if a["kural"] is None:
             s.update(kapsam="kural yazılamadı", neden=a.get("neden", ""))
         else:
-            s.update(kapsam="kural var", acikli_ihlal=len(_ihlaller(acikli, a["kural"])))
+            ihlal = _ihlaller(acikli, a["kural"])
+            s.update(
+                kapsam="kural var",
+                acikli_ihlal=len(ihlal),
+                acikli_ihlal_tekil=_tekil(ihlal),
+                raporlanan_sinif=_raporlanan_sinif(acikli, a["kural"]),
+            )
             if duzeltilmis is not None:
-                s["duzeltilmis_ihlal"] = len(_ihlaller(duzeltilmis, a["kural"]))
+                duz = _ihlaller(duzeltilmis, a["kural"])
+                s.update(duzeltilmis_ihlal=len(duz), duzeltilmis_ihlal_tekil=_tekil(duz))
+                if not a["duzeltilmis"] and duz:
+                    s["kapsam"] = "ayırt edilemedi"
         satirlar.append(s)
 
     kapsanan = [s for s in satirlar if s["kural"]]
-    bulunan = [s["kod"] for s in kapsanan if s["acikli_ihlal"] > 0]
+    ayirt_edilemeyen = [s["kod"] for s in kapsanan if s["kapsam"] == "ayırt edilemedi"]
+    bulunan = [s["kod"] for s in kapsanan if s["acikli_ihlal"] > 0 and s["kod"] not in ayirt_edilemeyen]
     sonuc: dict[str, Any] = {
         "aciklar": satirlar,
         "belgelenen": len(aciklar),
         "kural_yazilabilen": len(kapsanan),
         "bulunan": bulunan,
+        "ayirt_edilemeyen": ayirt_edilemeyen,
+        # Raporlanan sınıf belgelenen sınıftan farklıysa: açık bulundu ama yanlış sınıflandı.
+        "yanlis_sinif": [
+            s["kod"] for s in kapsanan if s["kod"] in bulunan and s["sinif"] not in s["raporlanan_sinif"]
+        ],
         "recall_kapsanan": round(len(bulunan) / len(kapsanan), 3) if kapsanan else None,
         "recall_hepsi": round(len(bulunan) / len(aciklar), 3) if aciklar else None,
     }
@@ -128,7 +155,9 @@ def olc(
         yanlis = [h for h in denenen if h["sonuc"] == "ihlal"]
         sonuc["yanlis_alarm"] = {
             "hucre": len(yanlis),
+            "hucre_tekil": _tekil(yanlis),
             "denenen_yasak_hucre": len(denenen),
+            "denenen_yasak_hucre_tekil": _tekil(denenen),
             "oran": round(len(yanlis) / len(denenen), 3) if denenen else None,
             "kurallar": sorted({h["kural"] for h in yanlis}),
         }
@@ -221,12 +250,9 @@ def vampi_calistir() -> dict[str, Any]:
                 if not _sifirlanamadi(r):
                     break
             raporlar[mod] = r
-            bilgi[mod] = {
-                "tarama_denemesi": deneme,
-                "istek": r["tarama"].get("istek_sayisi"),
-                # 5 sn'ye yuvarlı: yeniden çalıştırmak fark üretmesin.
-                "sure_sn": max(5, int(5 * round(sure / 5))),
-            }
+            bilgi[mod] = {"tarama_denemesi": deneme, "istek": r["tarama"].get("istek_sayisi")}
+            # Süre makineye bağlı: dosyalara yazılmaz, yalnızca ekranda gösterilir.
+            print(f"VAmPI {mod}: {sure:.1f} sn, {deneme}. tarama denemesi", file=sys.stderr)
     finally:
         _docker("rm", "-f", VAMPI_KONTEYNER, kontrol=False)
 
@@ -270,9 +296,8 @@ def markdown(s: Mapping[str, Any]) -> str:
         "",
         f"**Ortam:** radde {s['radde']} · `{s['imaj']}` · kurallar `{s['kurallar']}` ({s['kural_sayisi']} kural, "
         f"{s['kombinasyon']} kombinasyon) · yöntem `{s['yontem']}` · istek: açıklı {c['acikli']['istek']}, "
-        f"düzeltilmiş {c['duzeltilmis']['istek']} · süre (5 sn'ye yuvarlı): açıklı ~{c['acikli']['sure_sn']} sn, "
-        f"düzeltilmiş ~{c['duzeltilmis']['sure_sn']} sn · tarama denemesi: açıklı {c['acikli']['tarama_denemesi']}, "
-        f"düzeltilmiş {c['duzeltilmis']['tarama_denemesi']}",
+        f"düzeltilmiş {c['duzeltilmis']['istek']} · tarama denemesi: açıklı {c['acikli']['tarama_denemesi']}, "
+        f"düzeltilmiş {c['duzeltilmis']['tarama_denemesi']} · süre makineye bağlı olduğu için yazılmaz",
         "",
         "## Özet",
         "",
@@ -281,24 +306,43 @@ def markdown(s: Mapping[str, Any]) -> str:
         f"| Belgelenmiş yetki açığı | {s['belgelenen']} |",
         f"| Kuralı yazılabilen | {s['kural_yazilabilen']} |",
         f"| Bulunan | {len(s['bulunan'])} ({', '.join(s['bulunan']) or '—'}) |",
+        f"| Ayırt edilemeyen (düzeltilmiş modda da aynı ihlal) | {len(s['ayirt_edilemeyen'])} "
+        f"({', '.join(s['ayirt_edilemeyen']) or '—'}) |",
+        f"| Bulundu ama yanlış sınıflandı | {len(s['yanlis_sinif'])} ({', '.join(s['yanlis_sinif']) or '—'}) |",
         f"| Recall (kuralı yazılabilenler) | {_yuzde(s['recall_kapsanan'])} |",
         f"| Recall (belgelenmiş tüm yetki açıkları) | {_yuzde(s['recall_hepsi'])} |",
         f"| Düzeltilmiş modda yanlış alarm | {ya['hucre']} / {ya['denenen_yasak_hucre']} yasak hücre "
-        f"({_yuzde(ya['oran'])}) · kurallar: {', '.join(ya['kurallar']) or '—'} |",
+        f"({_yuzde(ya['oran'])}); tekil (rol, durum): {ya['hucre_tekil']} / {ya['denenen_yasak_hucre_tekil']} · "
+        f"kurallar: {', '.join(ya['kurallar']) or '—'} |",
         f"| Denenemeyen hücre | açıklı {s['denenemedi']['acikli']}, düzeltilmiş {s['denenemedi']['duzeltilmis']} |",
         "",
         "## Açıklar",
         "",
-        "| Kod | Açık | Sınıf | Kural | Açıklı modda ihlal | Düzeltilmiş modda ihlal |",
-        "|---|---|---|---|---|---|",
+        "Kaynaklarda sahiplik tanımlı olmadığından `kendisi` ve `baskasi` aynı kullanıcıyla denenir; her sonuç "
+        "iki hücrede görünür. İhlal sütunlarında parantez içindeki sayı tekil (rol, durum) sayısıdır.",
+        "",
+        "| Kod | Açık | Belgelenen sınıf | Raporlanan sınıf | Kural | Açıklı modda ihlal | Düzeltilmiş modda ihlal "
+        "| Sonuç |",
+        "|---|---|---|---|---|---|---|---|",
     ]
     for a in s["aciklar"]:
         if a["kural"] is None:
-            satirlar.append(f"| {a['kod']} | {a['ad']} | {a['sinif']} | yazılamadı | — | — |")
+            satirlar.append(
+                f"| {a['kod']} | {a['ad']} | {a['sinif']} | — | yazılamadı | — | — | kural yazılamadı |"
+            )
             continue
-        duz = str(a["duzeltilmis_ihlal"]) + (" (açık bu modda da var)" if a["duzeltilmis"] else "")
+        duz = f"{a['duzeltilmis_ihlal']} ({a['duzeltilmis_ihlal_tekil']})" + (
+            ", açık bu modda da var" if a["duzeltilmis"] else ""
+        )
+        if a["kod"] in s["ayirt_edilemeyen"]:
+            sonuc = "ayırt edilemedi"
+        elif a["kod"] in s["yanlis_sinif"]:
+            sonuc = "bulundu, yanlış sınıf"
+        else:
+            sonuc = "bulundu" if a["kod"] in s["bulunan"] else "bulunamadı"
         satirlar.append(
-            f"| {a['kod']} | {a['ad']} | {a['sinif']} | `{a['kural']}` | {a['acikli_ihlal']} | {duz} |"
+            f"| {a['kod']} | {a['ad']} | {a['sinif']} | {', '.join(a['raporlanan_sinif']) or '—'} | "
+            f"`{a['kural']}` | {a['acikli_ihlal']} ({a['acikli_ihlal_tekil']}) | {duz} | {sonuc} |"
         )
     satirlar += ["", "Kural yazılamayanlar:", ""]
     satirlar += [f"- **{a['kod']}:** {a['neden']}" for a in s["aciklar"] if a["kural"] is None]
@@ -339,16 +383,24 @@ konteyneri kapatır.
 
 ## Yorum
 
-**Bulunanlar.** Kuralı yazılabilen üç açığın üçü de açıklı modda bulundu. V-01 ve V-02 düzeltilmiş
-modda kapanıyor; V-01'in bulguları da onunla birlikte kayboluyor. V-03 VAmPI'nin bayrağına bağlı değil:
-düzeltilmiş modda da hata ayıklama ucu herkese açık, oradaki bulgular yanlış alarm değil.
+**Bulunanlar.** V-01'in bulguları açıklı modda çıkıp düzeltilmiş modda kayboluyor: açık gerçekten
+ayırt ediliyor. V-03 VAmPI'nin bayrağına bağlı değil; düzeltilmiş modda da hata ayıklama ucu herkese
+açık, oradaki bulgular yanlış alarm değil.
+
+**Ayırt edilemeyen: V-02.** Parola değiştirme kuralı iki modda da aynı ihlalleri veriyor. Açıklı
+moddaki ihlal, düzeltilmiş moddaki yanlış alarmla aynı sinyal olduğu için açığın kanıtı sayılmadı;
+V-02 "bulunan"a girmiyor.
+
+**Yanlış sınıf.** Sahiplik rol ayrımıyla modellendiği için (aşağıda 4. madde) BOLA açıkları raporda
+BFLA olarak görünüyor; Özet'teki "yanlış sınıflandı" satırı bunu sayıyor.
 
 **Yanlış alarmlar: yalnızca yanıt koduna bakılan yazma ucu.** Düzeltilmiş VAmPI, parola değiştirme
 isteğinde yoldaki kullanıcı adını yok sayıp **çağıranın kendi** parolasını değiştiriyor ve yine
 `204` dönüyor. Kaynakta okunabilir bir durum alanı olmadığından kural `basari: { kod: [204] }` ile
 yazılabildi; motor işlemin hangi hesaba uygulandığını göremiyor. Demo API'de bu sorun yok, çünkü orada
 her yazma işlemi `basari: { durum: ... }` ile yeniden okunarak doğrulanıyor (T24). Durumsuz kaynaklar
-için "işlem sonrası şu alan şu değeri almalı" biçiminde bir başarı ölçütü bu yanlış alarmı kapatır.
+için "işlem sonrası şu alan şu değeri almalı" biçiminde bir başarı ölçütü bu yanlış alarmı kapatır ve
+V-02'yi ayırt edilebilir kılar.
 
 **Biçim zorlamaları.** Kurallar motor koduna dokunmadan yazıldı ama kural biçimi VAmPI'ye doğrudan
 uymuyor. Yapılanlar `ornekler/deney4/` dosyalarının başında yazılı:

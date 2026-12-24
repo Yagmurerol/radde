@@ -2,7 +2,7 @@
 
 > Bu dosya `python deneyler/deney4.py` ile üretilir, elle düzenlenmez.
 
-**Ortam:** radde 0.1.0 · `erev0s/vampi@sha256:d3d562f8fc1660767228018cc9f48a26782321a3f142f319b13592061284bd71` · kurallar `ornekler/deney4/vampi.yaml` (4 kural, 24 kombinasyon) · yöntem `kod+govde+okuma` · istek: açıklı 119, düzeltilmiş 115 · süre (5 sn'ye yuvarlı): açıklı ~5 sn, düzeltilmiş ~5 sn · tarama denemesi: açıklı 1, düzeltilmiş 2
+**Ortam:** radde 0.1.0 · `erev0s/vampi@sha256:d3d562f8fc1660767228018cc9f48a26782321a3f142f319b13592061284bd71` · kurallar `ornekler/deney4/vampi.yaml` (4 kural, 24 kombinasyon) · yöntem `kod+govde+okuma` · istek: açıklı 119, düzeltilmiş 115 · tarama denemesi: açıklı 2, düzeltilmiş 1 · süre makineye bağlı olduğu için yazılmaz
 
 ## Özet
 
@@ -10,20 +10,24 @@
 |---|---|
 | Belgelenmiş yetki açığı | 4 |
 | Kuralı yazılabilen | 3 |
-| Bulunan | 3 (V-01, V-02, V-03) |
-| Recall (kuralı yazılabilenler) | %100 |
-| Recall (belgelenmiş tüm yetki açıkları) | %75 |
-| Düzeltilmiş modda yanlış alarm | 4 / 12 yasak hücre (%33) · kurallar: hesap.parola_degistir |
+| Bulunan | 2 (V-01, V-03) |
+| Ayırt edilemeyen (düzeltilmiş modda da aynı ihlal) | 1 (V-02) |
+| Bulundu ama yanlış sınıflandı | 1 (V-01) |
+| Recall (kuralı yazılabilenler) | %67 |
+| Recall (belgelenmiş tüm yetki açıkları) | %50 |
+| Düzeltilmiş modda yanlış alarm | 4 / 12 yasak hücre (%33); tekil (rol, durum): 2 / 3 · kurallar: hesap.parola_degistir |
 | Denenemeyen hücre | açıklı 0, düzeltilmiş 0 |
 
 ## Açıklar
 
-| Kod | Açık | Sınıf | Kural | Açıklı modda ihlal | Düzeltilmiş modda ihlal |
-|---|---|---|---|---|---|
-| V-01 | Broken Object Level Authorization (kitabın gizli içeriği) | BOLA | `kitap.goruntule` | 4 | 0 |
-| V-02 | Unauthorized Password Change (başkasının parolası) | BOLA | `hesap.parola_degistir` | 4 | 4 |
-| V-03 | Excessive Data Exposure (hata ayıklama ucu parolaları döker) | BFLA | `hesap.hata_ayiklama_listesi` | 4 | 4 (açık bu modda da var) |
-| V-04 | Mass Assignment (kayıtta admin: true) | BFLA | yazılamadı | — | — |
+Kaynaklarda sahiplik tanımlı olmadığından `kendisi` ve `baskasi` aynı kullanıcıyla denenir; her sonuç iki hücrede görünür. İhlal sütunlarında parantez içindeki sayı tekil (rol, durum) sayısıdır.
+
+| Kod | Açık | Belgelenen sınıf | Raporlanan sınıf | Kural | Açıklı modda ihlal | Düzeltilmiş modda ihlal | Sonuç |
+|---|---|---|---|---|---|---|---|
+| V-01 | Broken Object Level Authorization (kitabın gizli içeriği) | BOLA | BFLA | `kitap.goruntule` | 4 (2) | 0 (0) | bulundu, yanlış sınıf |
+| V-02 | Unauthorized Password Change (başkasının parolası) | BOLA | BFLA | `hesap.parola_degistir` | 4 (2) | 4 (2) | ayırt edilemedi |
+| V-03 | Excessive Data Exposure (hata ayıklama ucu parolaları döker) | BFLA | BFLA | `hesap.hata_ayiklama_listesi` | 4 (2) | 4 (2), açık bu modda da var | bulundu |
+| V-04 | Mass Assignment (kayıtta admin: true) | BFLA | — | yazılamadı | — | — | kural yazılamadı |
 
 Kural yazılamayanlar:
 
@@ -77,16 +81,24 @@ konteyneri kapatır.
 
 ## Yorum
 
-**Bulunanlar.** Kuralı yazılabilen üç açığın üçü de açıklı modda bulundu. V-01 ve V-02 düzeltilmiş
-modda kapanıyor; V-01'in bulguları da onunla birlikte kayboluyor. V-03 VAmPI'nin bayrağına bağlı değil:
-düzeltilmiş modda da hata ayıklama ucu herkese açık, oradaki bulgular yanlış alarm değil.
+**Bulunanlar.** V-01'in bulguları açıklı modda çıkıp düzeltilmiş modda kayboluyor: açık gerçekten
+ayırt ediliyor. V-03 VAmPI'nin bayrağına bağlı değil; düzeltilmiş modda da hata ayıklama ucu herkese
+açık, oradaki bulgular yanlış alarm değil.
+
+**Ayırt edilemeyen: V-02.** Parola değiştirme kuralı iki modda da aynı ihlalleri veriyor. Açıklı
+moddaki ihlal, düzeltilmiş moddaki yanlış alarmla aynı sinyal olduğu için açığın kanıtı sayılmadı;
+V-02 "bulunan"a girmiyor.
+
+**Yanlış sınıf.** Sahiplik rol ayrımıyla modellendiği için (aşağıda 4. madde) BOLA açıkları raporda
+BFLA olarak görünüyor; Özet'teki "yanlış sınıflandı" satırı bunu sayıyor.
 
 **Yanlış alarmlar: yalnızca yanıt koduna bakılan yazma ucu.** Düzeltilmiş VAmPI, parola değiştirme
 isteğinde yoldaki kullanıcı adını yok sayıp **çağıranın kendi** parolasını değiştiriyor ve yine
 `204` dönüyor. Kaynakta okunabilir bir durum alanı olmadığından kural `basari: { kod: [204] }` ile
 yazılabildi; motor işlemin hangi hesaba uygulandığını göremiyor. Demo API'de bu sorun yok, çünkü orada
 her yazma işlemi `basari: { durum: ... }` ile yeniden okunarak doğrulanıyor (T24). Durumsuz kaynaklar
-için "işlem sonrası şu alan şu değeri almalı" biçiminde bir başarı ölçütü bu yanlış alarmı kapatır.
+için "işlem sonrası şu alan şu değeri almalı" biçiminde bir başarı ölçütü bu yanlış alarmı kapatır ve
+V-02'yi ayırt edilebilir kılar.
 
 **Biçim zorlamaları.** Kurallar motor koduna dokunmadan yazıldı ama kural biçimi VAmPI'ye doğrudan
 uymuyor. Yapılanlar `ornekler/deney4/` dosyalarının başında yazılı:

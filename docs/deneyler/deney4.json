@@ -8,7 +8,12 @@
       "duzeltilmis": false,
       "kapsam": "kural var",
       "acikli_ihlal": 4,
-      "duzeltilmis_ihlal": 0
+      "acikli_ihlal_tekil": 2,
+      "raporlanan_sinif": [
+        "BFLA"
+      ],
+      "duzeltilmis_ihlal": 0,
+      "duzeltilmis_ihlal_tekil": 0
     },
     {
       "kod": "V-02",
@@ -16,9 +21,14 @@
       "sinif": "BOLA",
       "kural": "hesap.parola_degistir",
       "duzeltilmis": false,
-      "kapsam": "kural var",
+      "kapsam": "ayırt edilemedi",
       "acikli_ihlal": 4,
-      "duzeltilmis_ihlal": 4
+      "acikli_ihlal_tekil": 2,
+      "raporlanan_sinif": [
+        "BFLA"
+      ],
+      "duzeltilmis_ihlal": 4,
+      "duzeltilmis_ihlal_tekil": 2
     },
     {
       "kod": "V-03",
@@ -28,7 +38,12 @@
       "duzeltilmis": true,
       "kapsam": "kural var",
       "acikli_ihlal": 4,
-      "duzeltilmis_ihlal": 4
+      "acikli_ihlal_tekil": 2,
+      "raporlanan_sinif": [
+        "BFLA"
+      ],
+      "duzeltilmis_ihlal": 4,
+      "duzeltilmis_ihlal_tekil": 2
     },
     {
       "kod": "V-04",
@@ -44,14 +59,21 @@
   "kural_yazilabilen": 3,
   "bulunan": [
     "V-01",
-    "V-02",
     "V-03"
   ],
-  "recall_kapsanan": 1.0,
-  "recall_hepsi": 0.75,
+  "ayirt_edilemeyen": [
+    "V-02"
+  ],
+  "yanlis_sinif": [
+    "V-01"
+  ],
+  "recall_kapsanan": 0.667,
+  "recall_hepsi": 0.5,
   "yanlis_alarm": {
     "hucre": 4,
+    "hucre_tekil": 2,
     "denenen_yasak_hucre": 12,
+    "denenen_yasak_hucre_tekil": 3,
     "oran": 0.333,
     "kurallar": [
       "hesap.parola_degistir"
@@ -70,14 +92,12 @@
   "yontem": "kod+govde+okuma",
   "calisma": {
     "acikli": {
-      "tarama_denemesi": 1,
-      "istek": 119,
-      "sure_sn": 5
+      "tarama_denemesi": 2,
+      "istek": 119
     },
     "duzeltilmis": {
-      "tarama_denemesi": 2,
-      "istek": 115,
-      "sure_sn": 5
+      "tarama_denemesi": 1,
+      "istek": 115
     }
   },
   "yetki_disi": [
