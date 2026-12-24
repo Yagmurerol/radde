@@ -8,11 +8,18 @@ import "./stil.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
-import { DurumSaglayici } from "./durum";
+import { DurumSaglayici, useDurum } from "./durum";
+import { Harita } from "./ekranlar/Harita";
 import { RaporYukleme } from "./ekranlar/RaporYukleme";
 
 function Uygulama() {
-  return <RaporYukleme />;
+  const { sayfa } = useDurum();
+  switch (sayfa.ad) {
+    case "harita":
+      return <Harita />;
+    default:
+      return <RaporYukleme />;
+  }
 }
 
 createRoot(document.getElementById("kok")!).render(
