@@ -33,11 +33,12 @@ class Deneme:
     yanit: Yanit
 
 
-Karar = Callable[[Deneme, Hazirlayici], tuple[str, dict | None]]
+# Karar: (gercek, dogrulama, gerekce). gercek: "izinli" | "yasak" | "belirsiz" (radde/karsilastir.py)
+Karar = Callable[[Deneme, Hazirlayici], tuple[str, dict | None, str]]
 
 
-def durum_kodu_karari(deneme: Deneme, _: Hazirlayici) -> tuple[str, dict | None]:
-    return ("izinli" if deneme.yanit.basarili else "yasak"), None
+def durum_kodu_karari(deneme: Deneme, _: Hazirlayici) -> tuple[str, dict | None, str]:
+    return ("izinli" if deneme.yanit.basarili else "yasak"), None, f"yanıt kodu {deneme.yanit.kod}"
 
 
 def deneyecek_kullanici(kurallar: KuralSeti, oturumlar: Oturumlar, h: Hazirlik, rol: str, sahip: str) -> str:
@@ -105,11 +106,14 @@ def tara(
             kim = deneyecek_kullanici(kurallar, oturumlar, h, k.rol, k.sahip)
             metot, yol = yol_doldur(kural.uc, h.parametreler)
             y = oturumlar.istek(kim, metot, yol, json_govde=kural.govde)
-            gercek, dogrulama = karar(Deneme(k, kural, h, kim, y), hazirlayici)
+            gercek, dogrulama, gerekce = karar(Deneme(k, kural, h, kim, y), hazirlayici)
         except (HazirlamaHatasi, GuvenlikHatasi, OturumHatasi) as e:
             harita.append({**hucre, "gercek": None, "sonuc": "denenemedi", "aciklama": str(e)})
             continue
 
+        if gercek == "belirsiz":
+            harita.append({**hucre, "gercek": None, "sonuc": "belirsiz", "aciklama": gerekce})
+            continue
         if gercek == beklenen:
             sonuc = "uyumlu"
         elif beklenen == "yasak":

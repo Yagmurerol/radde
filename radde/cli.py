@@ -15,6 +15,7 @@ from radde.openapi import tablo as uc_tablosu
 from radde.openapi import yukle as openapi_yukle
 from radde.yapilandirma import YapilandirmaHatasi
 from radde.yapilandirma import yukle as hedef_yukle
+from radde.yoksay import YoksayHatasi
 
 
 def _dogrula(args: argparse.Namespace) -> int:
@@ -51,16 +52,27 @@ def _baglan(hedef: str, roller, yikici_izin: bool):
 
 
 def _tara(args: argparse.Namespace) -> int:
+    from radde import yoksay
+    from radde.karsilastir import YONTEMLER, karar_fonksiyonu
     from radde.yurutucu import tara
 
     kurallar = yukle(args.kurallar)
+    yoksay_kayitlari = yoksay.yukle(args.yoksay)  # hatalı dosyada taramadan önce dur
     oturumlar = _baglan(args.hedef, kurallar.roller, args.yikici_izin)
 
     def ilerleme(sira, toplam, k):
         if sira == 1 or sira % 20 == 0 or sira == toplam:
             print(f"  [{sira}/{toplam}] {k.kural} {k.rol}/{k.sahip}/{k.durum}", file=sys.stderr)
 
-    rapor = tara(kurallar, oturumlar, kural_dosyasi=args.kurallar, ilerleme=ilerleme)
+    rapor = tara(
+        kurallar,
+        oturumlar,
+        kural_dosyasi=args.kurallar,
+        karar=karar_fonksiyonu(args.yontem, kurallar, oturumlar),
+        karsilastirma_yontemi=YONTEMLER[args.yontem],
+        ilerleme=ilerleme,
+    )
+    yoksay.uygula(rapor, yoksay_kayitlari)
     cikti = Path(args.cikti)
     cikti.mkdir(parents=True, exist_ok=True)
     dosya = cikti / "rapor.json"
@@ -89,6 +101,26 @@ def _kesif(args: argparse.Namespace) -> int:
     Path(args.cikti).parent.mkdir(parents=True, exist_ok=True)
     Path(args.cikti).write_text(yaml.safe_dump(taslak, allow_unicode=True, sort_keys=False), encoding="utf-8")
     print(f"{len(uclar)} uç, {len(roller)} rol denendi: {args.cikti}")
+    return 0
+
+
+def _yoksay(args: argparse.Namespace) -> int:
+    import datetime as dt
+    import getpass
+
+    from radde import yoksay
+
+    kayit = yoksay.kayit_olustur(
+        {
+            "parmak_izi": args.parmak_izi,
+            "gerekce": args.gerekce,
+            "ekleyen": args.ekleyen or getpass.getuser(),
+            "tarih": dt.date.today().isoformat(),
+            "bitis": args.bitis,
+        }
+    )
+    yoksay.ekle(args.dosya, kayit)
+    print(f"Yok sayıldı: {kayit.parmak_izi} ({args.dosya})")
     return 0
 
 
@@ -138,7 +170,22 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--kurallar", required=True, help="Kural dosyası")
     p.add_argument("--cikti", default="raporlar", help="Çıktı klasörü (varsayılan: raporlar)")
     p.add_argument("--yikici-izin", action="store_true", help="DELETE ve yıkıcı işlemleri dene")
+    p.add_argument(
+        "--yontem",
+        choices=["kod", "kod+govde", "kod+govde+okuma"],
+        default="kod+govde+okuma",
+        help="Karar yöntemi (varsayılan: kod+govde+okuma)",
+    )
+    p.add_argument("--yoksay", default=".radde-yoksay.yaml", help="Yok sayma dosyası (varsa)")
     p.set_defaults(isle=_tara)
+
+    p = alt.add_parser("yoksay", help="Bulguyu yanlış alarm olarak .radde-yoksay.yaml'a ekler")
+    p.add_argument("parmak_izi", help="ör. siparis.iptal/musteri/baskasi/kargolandi")
+    p.add_argument("--gerekce", required=True, help="Neden yanlış alarm? (zorunlu)")
+    p.add_argument("--ekleyen", help="Varsayılan: sistemdeki kullanıcı adı")
+    p.add_argument("--bitis", help="YYYY-AA-GG; bu tarihten sonra bulgu yeniden raporlanır")
+    p.add_argument("--dosya", default=".radde-yoksay.yaml")
+    p.set_defaults(isle=_yoksay)
 
     p = alt.add_parser("kesif", help="Her ucu her rolle dener, yetki matrisi taslağı yazar")
     p.add_argument("--hedef", required=True)
@@ -151,7 +198,7 @@ def main(argv: list[str] | None = None) -> int:
     args = ana.parse_args(argv)
     try:
         return args.isle(args)
-    except (KuralHatasi, OpenAPIHatasi, YapilandirmaHatasi, OSError) as e:
+    except (KuralHatasi, OpenAPIHatasi, YapilandirmaHatasi, YoksayHatasi, OSError) as e:
         print(f"Hata: {e}", file=sys.stderr)
         return 1
 
