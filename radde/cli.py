@@ -1,13 +1,15 @@
-"""Komut satırı: ``dogrula``, ``harita``, ``uclar``, ``tara`` ve ``kesif``."""
+"""Komut satırı: ``dogrula``, ``harita``, ``uclar``, ``tara``, ``kesif`` ve ``yoksay``."""
 
 from __future__ import annotations
 
 import argparse
 import json
 import sys
+from datetime import date
 from pathlib import Path
 
 from radde import __version__
+from radde import cikti as cikti_modulu
 from radde import rapor as rapor_modulu
 from radde.harita import tablo, tum_kombinasyonlar
 from radde.kural import KuralHatasi, eksik_uclar, yukle
@@ -16,7 +18,7 @@ from radde.openapi import tablo as uc_tablosu
 from radde.openapi import yukle as openapi_yukle
 from radde.yapilandirma import YapilandirmaHatasi
 from radde.yapilandirma import yukle as hedef_yukle
-from radde.yoksay import YoksayHatasi
+from radde.yoksay import VARSAYILAN_DOSYA, YoksayHatasi, git_kullanicisi, kayit_ekle, parmak_izi_sorunu
 
 
 def _dogrula(args: argparse.Namespace) -> int:
@@ -73,9 +75,17 @@ def _tara(args: argparse.Namespace) -> int:
         karsilastirma_yontemi=YONTEMLER[args.yontem],
         ilerleme=ilerleme,
     )
-    yoksay.uygula(rapor, yoksay_kayitlari)
-    yollar = rapor_modulu.yaz(rapor, args.cikti)
-    o = rapor_modulu.ozet(rapor)
+    eslesme = yoksay.uygula(rapor, yoksay_kayitlari)
+    for k in eslesme.suresi_dolan:
+        uyari = f"yok sayma süresi {k.bitis} tarihinde doldu, bulgu yeniden raporlandı: {k.parmak_izi}"
+        print(f"Uyarı: {uyari}", file=sys.stderr)
+    if eslesme.kullanilmayan:
+        adlar = ", ".join(k.parmak_izi for k in eslesme.kullanilmayan)
+        print(
+            f"Bilgi: bu taramada bulgusu olmayan yok sayma kayıtları (silinebilir): {adlar}", file=sys.stderr
+        )
+    yollar = cikti_modulu.yaz(rapor, args.cikti)
+    o = cikti_modulu.ozet(rapor)
     print(
         f"{o['kombinasyon']} kombinasyon: "
         + ", ".join(f"{v} {k}" for k, v in sorted(o["sonuclar"].items()))
@@ -86,8 +96,8 @@ def _tara(args: argparse.Namespace) -> int:
 
 
 def _rapor(args: argparse.Namespace) -> int:
-    rapor = rapor_modulu.oku(args.rapor)
-    yollar = rapor_modulu.yaz(rapor, args.cikti or Path(args.rapor).parent)
+    rapor = cikti_modulu.oku(args.rapor)
+    yollar = cikti_modulu.yaz(rapor, args.cikti or Path(args.rapor).parent)
     print(f"Yazıldı: {yollar['md']}, {yollar['html']}")
     return 0
 
@@ -95,7 +105,7 @@ def _rapor(args: argparse.Namespace) -> int:
 def _fark(args: argparse.Namespace) -> int:
     from radde import fark as fark_modulu
 
-    f = fark_modulu.fark(rapor_modulu.oku(args.eski), rapor_modulu.oku(args.yeni))
+    f = fark_modulu.fark(cikti_modulu.oku(args.eski), cikti_modulu.oku(args.yeni))
     cikti = Path(args.cikti)
     cikti.mkdir(parents=True, exist_ok=True)
     (cikti / "fark.json").write_text(json.dumps(f, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -123,23 +133,27 @@ def _kesif(args: argparse.Namespace) -> int:
     return 0
 
 
+def _tarih(metin: str) -> date:
+    try:
+        return date.fromisoformat(metin)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"tarih YYYY-AA-GG biçiminde olmalı: {metin}") from None
+
+
 def _yoksay(args: argparse.Namespace) -> int:
-    import datetime as dt
-    import getpass
-
-    from radde import yoksay
-
-    kayit = yoksay.kayit_olustur(
-        {
-            "parmak_izi": args.parmak_izi,
-            "gerekce": args.gerekce,
-            "ekleyen": args.ekleyen or getpass.getuser(),
-            "tarih": dt.date.today().isoformat(),
-            "bitis": args.bitis,
-        }
+    ekleyen = args.ekleyen or git_kullanicisi()
+    if not ekleyen:
+        print("Hata: --ekleyen verilmedi ve 'git config user.name' tanımlı değil", file=sys.stderr)
+        return 1
+    if args.kurallar:
+        sorun = parmak_izi_sorunu(args.parmak_izi, yukle(args.kurallar))
+        if sorun:
+            print(f"Hata: {sorun} ({args.kurallar})", file=sys.stderr)
+            return 1
+    yeni = kayit_ekle(
+        args.dosya, args.parmak_izi, args.gerekce, ekleyen, bitis=args.bitis, yenile=args.yenile
     )
-    yoksay.ekle(args.dosya, kayit)
-    print(f"Yok sayıldı: {kayit.parmak_izi} ({args.dosya})")
+    print(f"{'Yenilendi' if args.yenile else 'Eklendi'}: {yeni.parmak_izi} ({args.dosya})")
     return 0
 
 
@@ -195,7 +209,7 @@ def main(argv: list[str] | None = None) -> int:
         default="kod+govde+okuma",
         help="Karar yöntemi (varsayılan: kod+govde+okuma)",
     )
-    p.add_argument("--yoksay", default=".radde-yoksay.yaml", help="Yok sayma dosyası (varsa)")
+    p.add_argument("--yoksay", default=VARSAYILAN_DOSYA, help="Yok sayma dosyası (varsa)")
     p.set_defaults(isle=_tara)
 
     p = alt.add_parser("rapor", help="rapor.json'dan rapor.md ve rapor.html üretir")
@@ -209,14 +223,6 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--cikti", default="raporlar")
     p.set_defaults(isle=_fark)
 
-    p = alt.add_parser("yoksay", help="Bulguyu yanlış alarm olarak .radde-yoksay.yaml'a ekler")
-    p.add_argument("parmak_izi", help="ör. siparis.iptal/musteri/baskasi/kargolandi")
-    p.add_argument("--gerekce", required=True, help="Neden yanlış alarm? (zorunlu)")
-    p.add_argument("--ekleyen", help="Varsayılan: sistemdeki kullanıcı adı")
-    p.add_argument("--bitis", help="YYYY-AA-GG; bu tarihten sonra bulgu yeniden raporlanır")
-    p.add_argument("--dosya", default=".radde-yoksay.yaml")
-    p.set_defaults(isle=_yoksay)
-
     p = alt.add_parser("kesif", help="Her ucu her rolle dener, yetki matrisi taslağı yazar")
     p.add_argument("--hedef", required=True)
     p.add_argument("--openapi", help="Şema (verilmezse hedefin openapi adresi)")
@@ -224,6 +230,18 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--tum-metotlar", action="store_true", help="POST/PUT/PATCH'i de dene")
     p.add_argument("--yikici-izin", action="store_true", help="DELETE'i de dene")
     p.set_defaults(isle=_kesif)
+
+    p = alt.add_parser("yoksay", help="Bir bulguyu gerekçesiyle yok sayma dosyasına ekler")
+    p.add_argument("parmak_izi", help="ör. siparis.iptal/musteri/baskasi/kargolandi")
+    p.add_argument("--gerekce", required=True, help="Neden yanlış alarm? (zorunlu)")
+    p.add_argument("--ekleyen", help="Varsayılan: git config user.name")
+    p.add_argument("--bitis", type=_tarih, help="YYYY-AA-GG; bu tarihten sonra bulgu yeniden raporlanır")
+    p.add_argument("--dosya", default=VARSAYILAN_DOSYA, help=f"Varsayılan: {VARSAYILAN_DOSYA}")
+    p.add_argument("--kurallar", help="Parmak izini bu kural dosyasıyla da denetle")
+    p.add_argument(
+        "--yenile", action="store_true", help="Süresi dolmuş aynı parmak izli kaydı yenisiyle değiştir"
+    )
+    p.set_defaults(isle=_yoksay)
 
     args = ana.parse_args(argv)
     try:

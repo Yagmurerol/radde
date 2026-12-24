@@ -89,6 +89,7 @@ pip install -e ".[dev]"
 
 radde dogrula ornekler/kurallar/siparis.yaml
 radde harita  ornekler/kurallar/siparis.yaml --rol musteri
+radde yoksay  siparis.iptal/musteri/baskasi/kargolandi --gerekce "..."   # yanlış alarmı yok say
 pytest
 ```
 
