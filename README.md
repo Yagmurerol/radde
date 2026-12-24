@@ -130,6 +130,7 @@ Sonuçlar `docs/` altına deney bazında yazılır ve bu bölüm gerçek sayıla
 
 ## Belgeler
 
+- [Yapılacaklar listesi ve iş bölümü](docs/YAPILACAKLAR.md)
 - [Gereksinim analizi](docs/gereksinim-analizi/)
 - [Mimari kararlar](docs/MIMARI-KARARLAR.md)
 - [GitHub kurulumu (dal koruma)](docs/github-kurulumu.md)
