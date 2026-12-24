@@ -1,0 +1,162 @@
+# Deney 5 (T43): Hadrian v1.0.0'ı (praetorian-inc/hadrian) demo API'nin açıklı ve düzeltilmiş sürümüne karşı çalıştırır,
+# JSON raporlarını artefakt olarak yükler. Radde ile karşılaştırma ayrı bir adımda (docs/deneyler/deney5.md).
+#
+# - Hadrian ikili dosyası sürüm arşivinden indirilir, sha256 ile doğrulanır. Şablonlar ikiliye gömülü olmadığı için
+#   kaynak aynı etiketten alınır ve etiketin commit'i doğrulanır.
+# - Demo API'nin OpenAPI belgesinde "servers" yok; Hadrian temel adresi oradan aldığı için eklenir.
+# - Veri hazırlığı ve tokenlar: deneyler/deney5_hazirla.py. Roller: ornekler/deney5/roles.yaml.
+# - Parolalar, imza anahtarı ve tokenlar her çalıştırmada üretilir, günlükte maskelenir; rapordaki
+#   Authorization başlıkları yüklemeden önce silinir.
+
+name: Deney 5 - Hadrian
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/deney5-hadrian.yml
+      - ornekler/deney5/**
+      - deneyler/deney5_hazirla.py
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deney5-hadrian-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  HADRIAN_SURUM: "1.0.0"
+  HADRIAN_SHA256: f9d491c118b3e1c3b52fb81358c784a20f6f1fa36e23b1aebbfb9fadf0d0db3f
+  HADRIAN_COMMIT: 9513d9ee8df9148d6db58060ff287e05bed882fb
+
+jobs:
+  hadrian:
+    name: hadrian (${{ matrix.mod }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        mod: [acikli, duzeltilmis]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Geçici gizli değerler (.env)
+        run: |
+          python3 - <<'PY'
+          import secrets
+          satirlar = [
+              "RADDE_DB_URL=sqlite:////tmp/demo.db",
+              "RADDE_DB_SEMA=",
+              f"RADDE_JWT_ANAHTARI={secrets.token_urlsafe(32)}",
+          ]
+          for ad in ("MUSTERI1", "MUSTERI2", "SATICI1", "SATICI2", "ADMIN1", "ADMIN2"):
+              satirlar.append(f"{ad}_PAROLA={secrets.token_urlsafe(16)}")
+          for s in satirlar:
+              deger = s.split("=", 1)[1]
+              if deger and "sqlite" not in deger:
+                  print(f"::add-mask::{deger}")
+          open(".env", "w").write("\n".join(satirlar) + "\n")
+          PY
+
+      - name: Demo API'yi başlat (${{ matrix.mod }})
+        env:
+          RADDE_DEMO_MOD: ${{ matrix.mod }}
+        run: |
+          docker compose up --build -d
+          for _ in $(seq 1 60); do
+            durum=$(docker inspect --format '{{.State.Health.Status}}' "$(docker compose ps -q demo-api)")
+            [ "$durum" = healthy ] && exit 0
+            sleep 1
+          done
+          docker compose logs demo-api
+          exit 1
+
+      - name: Hadrian'ı indir ve doğrula
+        run: |
+          mkdir -p /tmp/hadrian && cd /tmp/hadrian
+          curl -fsSLo hadrian.tar.gz \
+            "https://github.com/praetorian-inc/hadrian/releases/download/v${HADRIAN_SURUM}/hadrian_${HADRIAN_SURUM}_linux_amd64.tar.gz"
+          echo "${HADRIAN_SHA256}  hadrian.tar.gz" | sha256sum -c -
+          tar -xzf hadrian.tar.gz hadrian
+          git -c advice.detachedHead=false clone -q --depth 1 --branch "v${HADRIAN_SURUM}" \
+            https://github.com/praetorian-inc/hadrian.git kaynak
+          test "$(git -C kaynak rev-parse HEAD)" = "$HADRIAN_COMMIT"
+          ls kaynak/templates/rest
+          ./hadrian --help > /dev/null
+
+      - name: Veri hazırlığı ve tokenlar
+        run: |
+          set -a; . ./.env; set +a
+          python3 deneyler/deney5_hazirla.py http://localhost:8000
+
+      - name: OpenAPI belgesi (servers eklenmiş)
+        run: |
+          curl -fsS http://localhost:8000/openapi.json | python3 -c '
+          import json, sys
+          d = json.load(sys.stdin)
+          d["servers"] = [{"url": "http://localhost:8000"}]
+          json.dump(d, open("/tmp/hadrian/openapi.json", "w"))
+          print(len(d["paths"]), "yol")'
+
+      - name: Hadrian ile tara
+        id: tara
+        run: |
+          mkdir -p sonuc
+          cp ornekler/deney5/auth.yaml /tmp/hadrian/auth.yaml && chmod 600 /tmp/hadrian/auth.yaml
+          basla=$(date +%s)
+          set +e
+          /tmp/hadrian/hadrian test rest \
+            --api /tmp/hadrian/openapi.json \
+            --roles ornekler/deney5/roles.yaml \
+            --auth /tmp/hadrian/auth.yaml \
+            --template-dir /tmp/hadrian/kaynak/templates/rest \
+            --rate-limit 20 \
+            --output json --output-file /tmp/hadrian/ham.json 2>&1 | tee /tmp/hadrian/hadrian.log
+          kod=${PIPESTATUS[0]}
+          set -e
+          echo "Hadrian çıkış kodu: $kod, süre: $(( $(date +%s) - basla )) sn"
+          echo "kod=$kod" >> "$GITHUB_OUTPUT"
+          test -s /tmp/hadrian/ham.json
+
+      - name: Raporu temizle ve özetle
+        if: ${{ !cancelled() && steps.tara.outputs.kod != '' }}
+        env:
+          MOD: ${{ matrix.mod }}
+        run: |
+          python3 - <<'PY'
+          import collections, json, os
+          GIZLI = {"authorization", "cookie", "set-cookie"}
+
+          def temizle(x):
+              if isinstance(x, dict):
+                  return {k: ("[gizlendi]" if k.lower() in GIZLI else temizle(v)) for k, v in x.items()}
+              if isinstance(x, list):
+                  return [temizle(v) for v in x]
+              return x
+
+          rapor = temizle(json.load(open("/tmp/hadrian/ham.json")))
+          mod = os.environ["MOD"]
+          json.dump(rapor, open(f"sonuc/hadrian-{mod}.json", "w"), ensure_ascii=False, indent=2)
+          bulgular = rapor.get("findings") or []
+          kategori = collections.Counter(b.get("category", "?") for b in bulgular)
+          satirlar = [f"## Hadrian v1.0.0, demo API ({mod})", "", f"Bulgu: {len(bulgular)}", ""]
+          satirlar += [f"- {k}: {n}" for k, n in sorted(kategori.items())]
+          satirlar += ["", "| Kategori | Metot | Uç | Saldırgan | Kurban | Kod |", "|---|---|---|---|---|---|"]
+          for b in bulgular:
+              kod = ((b.get("evidence") or {}).get("response") or {}).get("status_code", "")
+              satirlar.append(f"| {b.get('category', '')} | {b.get('method', '')} | `{b.get('endpoint', '')}` | "
+                              f"{b.get('attacker_role', '')} | {b.get('victim_role', '')} | {kod} |")
+          open(os.environ["GITHUB_STEP_SUMMARY"], "a").write("\n".join(satirlar) + "\n")
+          PY
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() }}
+        with:
+          name: hadrian-${{ matrix.mod }}
+          path: sonuc/
+          if-no-files-found: warn
+          retention-days: 30
