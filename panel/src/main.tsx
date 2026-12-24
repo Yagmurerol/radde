@@ -12,6 +12,7 @@ import { DurumSaglayici, useDurum } from "./durum";
 import { BulguAyrintisi } from "./ekranlar/BulguAyrintisi";
 import { Harita } from "./ekranlar/Harita";
 import { RaporYukleme } from "./ekranlar/RaporYukleme";
+import { SurumFarki } from "./ekranlar/SurumFarki";
 
 function Uygulama() {
   const { sayfa } = useDurum();
@@ -20,6 +21,8 @@ function Uygulama() {
       return <Harita />;
     case "bulgu":
       return <BulguAyrintisi key={sayfa.parmakIzi} parmakIzi={sayfa.parmakIzi} eski={sayfa.eski} />;
+    case "fark":
+      return <SurumFarki />;
     default:
       return <RaporYukleme />;
   }
