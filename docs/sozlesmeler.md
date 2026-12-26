@@ -117,7 +117,7 @@ kaynaklar:
 - Her rol kendi kaydının sahibidir; `sahipler` yazılmaz. `kendisi` hücresinde rolün ilk kullanıcısı kendi kaydını, `baskasi` hücresinde aynı roldeki ikinci kullanıcı bu kaydı dener.
 - Haritada durumsuz kaynaktaki gibi tek durum vardır (`-`); `olustur`, `durumlar` ve `gecisler` yazılamaz. Var olan kaynak başka bir kaynağın `olustur.once`'u olamaz.
 - `oku` verilmişse hazırlıkta kaydın okunabildiği doğrulanır.
-- Okuma dışı (`GET`, `HEAD` dışında) bir işlem kayıtları kalıcı olarak değiştirir; bu yüzden böyle bir kural varsa hedefte `sifirla` tanımlı olmalı, yoksa tarama başlamadan hata verir.
+- Okuma dışı (`GET`, `HEAD` dışında) bir işlem kaydı kalıcı olarak değiştirir (silme, rol değiştirme); bu yüzden motor her hücreden önce hedefi `sifirla` ile geri alır. Hedefte `sifirla` tanımlı değilse böyle bir kuralın hücreleri `denenemedi` olur ve nedeni yazılır; okuma kuralları yine denenir.
 - Yeniden üretme betiği kaydı oluşturmaz; başına `KULLANICI_ID=1` gibi bir satırla hangi kaydın kullanıldığını yazar.
 - Sınır: model "aynı roldeki başka kullanıcının kaydı" ile çalışır. Bir rolün başka bir rolün kaydına erişimi (ör. satıcının müşteri kaydını silmesi) bu tanımla denenmez.
 
