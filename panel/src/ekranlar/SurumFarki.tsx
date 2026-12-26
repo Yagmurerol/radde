@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 
 import { Matris } from "../bilesenler/Matris";
-import { Panel, RaporYok, Rozet, SinifRozeti, Yerlesim } from "../bilesenler/ortak";
+import { HataKutusu, Panel, RaporYok, Rozet, SinifRozeti, Yerlesim } from "../bilesenler/ortak";
 import { Simge } from "../bilesenler/simge";
 import { useDil } from "../dil";
 import { useDurum } from "../durum";
@@ -136,6 +136,8 @@ export function SurumFarki() {
         <Simge ad="sag" boyut={20} className="hidden md:block text-soluk justify-self-center" />
         <RaporYuvasi baslik={t("fark.yeni")} y={rapor} hangisi="yeni" />
       </section>
+
+      <HataKutusu />
 
       {tersSira && rapor && eski && (
         <div role="status" className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px] border border-uyari/40 bg-uyari-kap text-uyari rounded-sm px-3 py-2 font-semibold">

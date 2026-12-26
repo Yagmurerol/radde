@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState, type DragEvent } from "react";
 
 import { BulguTablosu } from "../bilesenler/BulguTablosu";
-import { Ipucu, Panel, Yerlesim } from "../bilesenler/ortak";
+import { HataKutusu, Ipucu, Panel, Yerlesim } from "../bilesenler/ortak";
 import { Simge } from "../bilesenler/simge";
 import { RaporUyarilari } from "../bilesenler/Uyarilar";
 import { useDil } from "../dil";
@@ -10,24 +10,6 @@ import type { Sinif } from "../tipler";
 import { EN_BUYUK_MB, ozet } from "../veri";
 
 const SINIF_RENK: Record<Sinif, string> = { BOLA: "bg-bola", BFLA: "bg-bfla", DURUM: "bg-durum" };
-
-function HataKutusu() {
-  const { hata } = useDurum();
-  const { t, dil } = useDil();
-  if (!hata) return null;
-  const ayrinti = hata.anahtar ? t(hata.anahtar, hata.degisken) : dil === "en" ? hata.en : hata.tr;
-  return (
-    <section role="alert" className="border border-hata/50 bg-hata-kap text-hata-kap-yazi rounded-sm p-4 flex gap-3">
-      <Simge ad="uyari" boyut={20} className="mt-0.5" />
-      <div className="min-w-0 flex flex-col gap-2">
-        <h2 className="font-semibold">{t("yukle.hataBaslik")}</h2>
-        <p className="font-mono text-[12.5px] break-all">{hata.ad}</p>
-        <p className="font-mono text-[12.5px] bg-yuzey text-yazi border border-hata/30 rounded-sm px-3 py-2 break-words">{ayrinti}</p>
-        {!hata.anahtar && <p className="text-[13px]">{t("yukle.hataIpucu")}</p>}
-      </div>
-    </section>
-  );
-}
 
 function DosyaSec({ birincil, etiket, id }: { birincil?: boolean; etiket: string; id?: string }) {
   const { dosyaYukle } = useDurum();

@@ -287,6 +287,25 @@ export function Yerlesim({ baslik, aciklama, sag, ust, children }: {
   );
 }
 
+/** Son dosya yükleme hatası (yükleme ve sürüm farkı ekranı). Rapor yüklenince kaybolur. */
+export function HataKutusu() {
+  const { hata } = useDurum();
+  const { t, dil } = useDil();
+  if (!hata) return null;
+  const ayrinti = hata.anahtar ? t(hata.anahtar, hata.degisken) : dil === "en" ? hata.en : hata.tr;
+  return (
+    <section role="alert" className="border border-hata/50 bg-hata-kap text-hata-kap-yazi rounded-sm p-4 flex gap-3">
+      <Simge ad="uyari" boyut={20} className="mt-0.5" />
+      <div className="min-w-0 flex flex-col gap-2">
+        <h2 className="font-semibold">{t("yukle.hataBaslik")}</h2>
+        <p className="font-mono text-[12.5px] break-all">{hata.ad}</p>
+        <p className="font-mono text-[12.5px] bg-yuzey text-yazi border border-hata/30 rounded-sm px-3 py-2 break-words">{ayrinti}</p>
+        {!hata.anahtar && <p className="text-[13px]">{t("yukle.hataIpucu")}</p>}
+      </div>
+    </section>
+  );
+}
+
 function ipucuKapaliMi(anahtar: string): boolean {
   try {
     return localStorage.getItem(`radde-ipucu-${anahtar}`) === "kapali";
