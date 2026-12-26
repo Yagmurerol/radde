@@ -3,33 +3,57 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 
 import type { YukluRapor } from "./tipler";
-import { raporuAyristir } from "./veri";
+import type { Anahtar } from "./dil";
+import { dosyaDenetle, RaporHatasi, raporuAyristir } from "./veri";
+
+/** Yükleme hatası: ya sözlük anahtarı ya da şema hatasının iki dilli metni. */
+export interface YuklemeHatasi {
+  ad: string;
+  anahtar?: Anahtar;
+  degisken?: Record<string, string | number>;
+  tr?: string;
+  en?: string;
+}
 
 export type Sayfa =
   | { ad: "yukle" }
-  | { ad: "harita" }
+  | { ad: "harita"; kural?: string }
   | { ad: "bulgu"; parmakIzi: string; eski?: boolean }
   | { ad: "fark" };
 
 export function hashCoz(hash: string): Sayfa {
   const [yol, sorgu = ""] = hash.replace(/^#\/?/, "").split("?");
   const p = new URLSearchParams(sorgu);
-  if (yol === "harita") return { ad: "harita" };
+  if (yol === "harita") return p.get("kural") ? { ad: "harita", kural: p.get("kural")! } : { ad: "harita" };
   if (yol === "fark") return { ad: "fark" };
   if (yol === "bulgu" && p.get("pi")) return { ad: "bulgu", parmakIzi: p.get("pi")!, eski: p.get("rapor") === "eski" };
   return { ad: "yukle" };
 }
 
 export function hashUret(s: Sayfa): string {
+  if (s.ad === "harita" && s.kural) return `#/harita?kural=${encodeURIComponent(s.kural)}`;
   if (s.ad === "bulgu") return `#/bulgu?pi=${encodeURIComponent(s.parmakIzi)}${s.eski ? "&rapor=eski" : ""}`;
   return `#/${s.ad}`;
 }
 
+export type Tema = "sistem" | "acik" | "koyu";
+
+function kayitliTema(): Tema {
+  try {
+    const t = localStorage.getItem("radde-tema");
+    return t === "acik" || t === "koyu" ? t : "sistem";
+  } catch {
+    return "sistem";
+  }
+}
+
 interface Durum {
+  tema: Tema;
+  temaSec: (t: Tema) => void;
   rapor: YukluRapor | null;
   eski: YukluRapor | null;
   yukleniyor: boolean;
-  hata: string | null;
+  hata: YuklemeHatasi | null;
   sayfa: Sayfa;
   git: (s: Sayfa) => void;
   dosyaYukle: (dosya: File, hangisi?: "yeni" | "eski") => Promise<void>;
@@ -42,8 +66,27 @@ export function DurumSaglayici({ children }: { children: ReactNode }) {
   const [rapor, setRapor] = useState<YukluRapor | null>(null);
   const [eski, setEski] = useState<YukluRapor | null>(null);
   const [yukleniyor, setYukleniyor] = useState(false);
-  const [hata, setHata] = useState<string | null>(null);
+  const [hata, setHata] = useState<YuklemeHatasi | null>(null);
   const [sayfa, setSayfa] = useState<Sayfa>(() => hashCoz(window.location.hash));
+  const [tema, setTema] = useState<Tema>(kayitliTema);
+
+  // Tema <html data-tema> ile uygulanır; "sistem" seçiliyken işletim sistemi tercihi izlenir.
+  useEffect(() => {
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    const uygula = () => {
+      const koyu = tema === "sistem" ? mq.matches : tema === "koyu";
+      document.documentElement.dataset.tema = koyu ? "koyu" : "acik";
+    };
+    uygula();
+    try {
+      if (tema === "sistem") localStorage.removeItem("radde-tema");
+      else localStorage.setItem("radde-tema", tema);
+    } catch {
+      /* depolama kapalıysa seçim yalnızca bu oturumda geçerli */
+    }
+    mq.addEventListener("change", uygula);
+    return () => mq.removeEventListener("change", uygula);
+  }, [tema]);
 
   useEffect(() => {
     const dinle = () => setSayfa(hashCoz(window.location.hash));
@@ -62,12 +105,18 @@ export function DurumSaglayici({ children }: { children: ReactNode }) {
       else setRapor(y);
       setHata(null);
     } catch (e) {
-      setHata(`${ad}: ${(e as Error).message}`);
+      const m = (e as Error).message;
+      setHata({ ad, tr: m, en: e instanceof RaporHatasi ? e.en : m });
     }
   }, []);
 
   const dosyaYukle = useCallback(
     async (dosya: File, hangisi: "yeni" | "eski" = "yeni") => {
+      const sorun = dosyaDenetle(dosya.name, dosya.size);
+      if (sorun) {
+        setHata({ ad: dosya.name, ...sorun });
+        return;
+      }
       setYukleniyor(true);
       try {
         metinYukle(await dosya.text(), dosya.name, hangisi);
@@ -89,12 +138,12 @@ export function DurumSaglayici({ children }: { children: ReactNode }) {
         return r.text();
       })
       .then((metin) => metinYukle(metin, adres))
-      .catch((e) => setHata(`${adres} okunamadı (${e.message}). Dosya panelle aynı sunucuda mı?`))
+      .catch((e: Error) => setHata({ ad: adres, anahtar: "yukle.hataAdres", degisken: { adres, neden: e.message } }))
       .finally(() => setYukleniyor(false));
   }, [metinYukle]);
 
   return (
-    <Baglam.Provider value={{ rapor, eski, yukleniyor, hata, sayfa, git, dosyaYukle, metinYukle }}>
+    <Baglam.Provider value={{ tema, temaSec: setTema, rapor, eski, yukleniyor, hata, sayfa, git, dosyaYukle, metinYukle }}>
       {children}
     </Baglam.Provider>
   );
