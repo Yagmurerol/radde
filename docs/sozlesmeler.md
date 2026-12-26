@@ -97,6 +97,30 @@ kurallar:
 - Durumsuz bir kaynak başka bir kaynağın `olustur.once`'u olabilir; o zaman `once.durum` yazılmaz.
 - Bir kaynağın her durumunda aynı karar verildiği için durumsuz kaynakta `DURUM` sınıfı bulgu çıkmaz; yalnızca `BOLA` ve `BFLA`.
 
+### Var olan kaynak
+
+Bazı kayıtlar test sırasında oluşturulamaz, hedefte zaten vardır (ör. kullanıcı hesabı: her rolün kullanıcısı kendi kaydının sahibidir). Böyle bir kaynak `olustur` yerine `var_olan` ile tanımlanır. Var olan kaynak her zaman durumsuzdur.
+
+```yaml
+kaynaklar:
+  kullanici:
+    var_olan: kimlik                        # kayıt id'si = rolün kullanıcısının giriş kimliği
+    oku: { uc: "GET /kullanicilar/{id}", rol: admin }   # isteğe bağlı
+  magaza:
+    var_olan:                               # ya da rol başına kayıt id'leri
+      satici: [10, 11]                      # rolün 1. kullanıcısının kaydı 10, 2.'sinin 11
+      musteri: [20, 21]
+      admin: [30, 31]
+```
+
+- `var_olan: kimlik`: kayıt id'si, rolün kullanıcısının girişte alınan kimliğidir; bunun için hedefte `giris.kimlik` tanımlı olmalı. Sözlük biçiminde her rol için, kullanıcı sırasıyla kayıt id'leri verilir.
+- Her rol kendi kaydının sahibidir; `sahipler` yazılmaz. `kendisi` hücresinde rolün ilk kullanıcısı kendi kaydını, `baskasi` hücresinde aynı roldeki ikinci kullanıcı bu kaydı dener.
+- Haritada durumsuz kaynaktaki gibi tek durum vardır (`-`); `olustur`, `durumlar` ve `gecisler` yazılamaz. Var olan kaynak başka bir kaynağın `olustur.once`'u olamaz.
+- `oku` verilmişse hazırlıkta kaydın okunabildiği doğrulanır.
+- Okuma dışı (`GET`, `HEAD` dışında) bir işlem kayıtları kalıcı olarak değiştirir; bu yüzden böyle bir kural varsa hedefte `sifirla` tanımlı olmalı, yoksa tarama başlamadan hata verir.
+- Yeniden üretme betiği kaydı oluşturmaz; başına `KULLANICI_ID=1` gibi bir satırla hangi kaydın kullanıldığını yazar.
+- Sınır: model "aynı roldeki başka kullanıcının kaydı" ile çalışır. Bir rolün başka bir rolün kaydına erişimi (ör. satıcının müşteri kaydını silmesi) bu tanımla denenmez.
+
 ### Yeniden okuma
 
 Doğrulama isteği kaynağın `oku` tanımındaki rolle yapılır (demo API'de `admin1`); böylece işlemi yapan kullanıcının okuma yetkisinden bağımsızdır. Panel ve örnek rapor da bu kullanıcıyı gösterir.
