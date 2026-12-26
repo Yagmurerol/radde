@@ -69,4 +69,8 @@ describe("doğrulama ayrıntıları", () => {
     expect(Object.keys(en).sort()).toEqual(Object.keys(tr).sort());
     for (const v of [...Object.values(tr), ...Object.values(en)]) expect(v.trim()).not.toBe("");
   });
+
+  it("harita yolu kural parametresini taşır", () => {
+    expect(hashCoz(hashUret({ ad: "harita", kural: "siparis.iptal" }))).toEqual({ ad: "harita", kural: "siparis.iptal" });
+  });
 });
