@@ -55,7 +55,8 @@ export function BulguTablosu({ rapor, sinifSuzgeci, sinifSec }: { rapor: Rapor; 
   // Kısayollar: "/" arama, j/k satır, Enter aç.
   useEffect(() => {
     const dinle = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      // Açık bir pencere (rehber, yanlış alarm, mobil menü) varken arkadaki liste tuşlara tepki vermez.
+      if (e.metaKey || e.ctrlKey || e.altKey || document.querySelector("dialog[open], [aria-modal='true']")) return;
       if (e.key === "/" && !yaziAlaninda(e)) {
         e.preventDefault();
         araKutusu.current?.focus();

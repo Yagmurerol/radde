@@ -9,6 +9,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
 import { DilSaglayici } from "./dil";
+import { Rehber } from "./bilesenler/Rehber";
 import { DurumSaglayici, useDurum } from "./durum";
 import { BulguAyrintisi } from "./ekranlar/BulguAyrintisi";
 import { Harita } from "./ekranlar/Harita";
@@ -34,6 +35,7 @@ createRoot(document.getElementById("kok")!).render(
     <DilSaglayici>
       <DurumSaglayici>
         <Uygulama />
+        <Rehber />
       </DurumSaglayici>
     </DilSaglayici>
   </StrictMode>,

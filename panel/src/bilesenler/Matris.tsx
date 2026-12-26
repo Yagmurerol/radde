@@ -2,8 +2,9 @@ import type { ReactNode } from "react";
 
 import { useDil } from "../dil";
 
-/** Aşama satırları × (rol × sahiplik) sütunları. Harita ve sürüm farkı aynı iskeleti kullanır. */
-export function Matris({ baslik, roller, durumlar, sahiplikler, ilkKirilma, rolEk, hucre }: {
+/** Aşama satırları × (rol × sahiplik) sütunları. Harita ve sürüm farkı aynı iskeleti kullanır.
+ *  sikisik: sabit sütun genişliği yok; dar alanda (rehber, mobil) kaydırmadan sığar. */
+export function Matris({ baslik, roller, durumlar, sahiplikler, ilkKirilma, rolEk, hucre, sikisik }: {
   baslik: string;
   roller: string[];
   durumlar: string[];
@@ -11,17 +12,18 @@ export function Matris({ baslik, roller, durumlar, sahiplikler, ilkKirilma, rolE
   ilkKirilma?: string;
   rolEk?: (rol: string) => ReactNode;
   hucre: (rol: string, durum: string, sahip: string) => { icerik: ReactNode; zemin?: string };
+  sikisik?: boolean;
 }) {
   const { t, asama, sahip } = useDil();
   const tekSutun = sahiplikler.length === 1;
   const sutunSayisi = roller.length * sahiplikler.length;
   return (
     <div className="overflow-x-auto border border-cizgi rounded-sm bg-yuzey">
-      <table className="w-full border-collapse text-left text-[13px]" style={{ minWidth: 150 + sutunSayisi * 112 }}>
+      <table className="w-full border-collapse text-left text-[13px]" style={{ minWidth: sikisik ? undefined : 150 + sutunSayisi * 112 }}>
         <caption className="sr-only">{baslik}</caption>
         <thead className="text-[12px] text-soluk">
           <tr className="bg-yuzey-alt">
-            <th scope="col" rowSpan={tekSutun ? 1 : 2} className="px-3 py-2.5 align-bottom font-semibold w-[150px] border-b border-cizgi">
+            <th scope="col" rowSpan={tekSutun ? 1 : 2} className={`px-3 py-2.5 align-bottom font-semibold border-b border-cizgi ${sikisik ? "" : "w-[150px]"}`}>
               {t("harita.asama")}
             </th>
             {roller.map((r) => (
@@ -53,7 +55,7 @@ export function Matris({ baslik, roller, durumlar, sahiplikler, ilkKirilma, rolE
             return (
               <tr key={d} className="border-b border-cizgi last:border-0">
                 <th scope="row" style={kirik ? { ["--sira" as string]: sira++ } : undefined} className={`px-3 py-2.5 align-top text-left font-normal ${kirik ? "kirilma-hucre bg-hata-kap/60" : ""}`}>
-                  <span className="block font-mono text-[12.5px] font-semibold break-all">{asama(d, sahiplikler[0])}</span>
+                  <span className={`block font-mono text-[12.5px] font-semibold ${sikisik ? "whitespace-nowrap" : "break-all"}`}>{asama(d, sahiplikler[0])}</span>
                   {kirik && <span className="inline-block mt-1 text-[11.5px] font-semibold text-hata-kap-yazi">{t("harita.ilkKirilma")}</span>}
                 </th>
                 {roller.map((r) =>

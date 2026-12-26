@@ -1,9 +1,9 @@
 import { useMemo, useRef, useState, type DragEvent } from "react";
 
-import ornekJson from "../../../ornekler/rapor-ornek.json";
 import { BulguTablosu } from "../bilesenler/BulguTablosu";
-import { Panel, Yerlesim } from "../bilesenler/ortak";
+import { HataKutusu, Ipucu, Panel, Yerlesim } from "../bilesenler/ortak";
 import { Simge } from "../bilesenler/simge";
+import { RaporUyarilari } from "../bilesenler/Uyarilar";
 import { useDil } from "../dil";
 import { useDurum } from "../durum";
 import type { Sinif } from "../tipler";
@@ -11,30 +11,12 @@ import { EN_BUYUK_MB, ozet } from "../veri";
 
 const SINIF_RENK: Record<Sinif, string> = { BOLA: "bg-bola", BFLA: "bg-bfla", DURUM: "bg-durum" };
 
-function HataKutusu() {
-  const { hata } = useDurum();
-  const { t, dil } = useDil();
-  if (!hata) return null;
-  const ayrinti = hata.anahtar ? t(hata.anahtar, hata.degisken) : dil === "en" ? hata.en : hata.tr;
-  return (
-    <section role="alert" className="border border-hata/50 bg-hata-kap text-hata-kap-yazi rounded-sm p-4 flex gap-3">
-      <Simge ad="uyari" boyut={20} className="mt-0.5" />
-      <div className="min-w-0 flex flex-col gap-2">
-        <h2 className="font-semibold">{t("yukle.hataBaslik")}</h2>
-        <p className="font-mono text-[12.5px] break-all">{hata.ad}</p>
-        <p className="font-mono text-[12.5px] bg-yuzey text-yazi border border-hata/30 rounded-sm px-3 py-2 break-words">{ayrinti}</p>
-        {!hata.anahtar && <p className="text-[13px]">{t("yukle.hataIpucu")}</p>}
-      </div>
-    </section>
-  );
-}
-
-function DosyaSec({ birincil, etiket }: { birincil?: boolean; etiket: string }) {
+function DosyaSec({ birincil, etiket, id }: { birincil?: boolean; etiket: string; id?: string }) {
   const { dosyaYukle } = useDurum();
   const girdi = useRef<HTMLInputElement>(null);
   return (
     <>
-      <button type="button" onClick={() => girdi.current?.click()} className={birincil ? "dugme-birincil" : "dugme"}>
+      <button id={id} type="button" onClick={() => girdi.current?.click()} className={birincil ? "dugme-birincil" : "dugme"}>
         <Simge ad="yukle" boyut={16} />
         {etiket}
       </button>
@@ -56,7 +38,7 @@ function DosyaSec({ birincil, etiket }: { birincil?: boolean; etiket: string }) 
 }
 
 function YuklemeAlani() {
-  const { yukleniyor, dosyaYukle, metinYukle } = useDurum();
+  const { yukleniyor, dosyaYukle, ornekYukle } = useDurum();
   const { t } = useDil();
   const [suruklen, setSuruklen] = useState(false);
   const birak = (e: DragEvent) => {
@@ -84,8 +66,8 @@ function YuklemeAlani() {
           <p className="text-[13px] text-soluk">{t("yukle.birakAlt", { mb: EN_BUYUK_MB })}</p>
         </div>
         <div className="flex flex-wrap justify-center gap-2">
-          <DosyaSec birincil etiket={t("yukle.sec")} />
-          <button type="button" onClick={() => metinYukle(JSON.stringify(ornekJson), "ornekler/rapor-ornek.json")} className="dugme">
+          <DosyaSec birincil id="dosya-sec" etiket={t("yukle.sec")} />
+          <button type="button" onClick={ornekYukle} className="dugme">
             {t("yukle.ornek")}
           </button>
         </div>
@@ -146,6 +128,7 @@ export function RaporYukleme() {
       }
     >
       <HataKutusu />
+      <RaporUyarilari uyarilar={rapor.uyarilar} />
 
       <section aria-label={t("ozet.dagilim")} className="bg-yuzey border border-cizgi rounded-sm">
         <dl className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 border-b border-cizgi">
@@ -207,6 +190,7 @@ export function RaporYukleme() {
         </div>
       </section>
 
+      {o.bulgu > 0 && <Ipucu anahtar="liste">{t("ipucu.liste")}</Ipucu>}
       <BulguTablosu rapor={r} sinifSuzgeci={sinif} sinifSec={setSinif} />
     </Yerlesim>
   );

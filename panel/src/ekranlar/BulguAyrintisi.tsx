@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
-import { DelilIsareti, GeriBaglanti, KopyalaDugmesi, Panel, RaporYok, RiskRozeti, Rozet, SinifRozeti, Yerlesim } from "../bilesenler/ortak";
+import { DelilIsareti, GeriBaglanti, Ipucu, KopyalaDugmesi, Panel, RaporYok, RiskRozeti, Rozet, SinifRozeti, Yerlesim } from "../bilesenler/ortak";
 import { Simge } from "../bilesenler/simge";
+import { RaporUyarilari } from "../bilesenler/Uyarilar";
 import { useDil, type Anahtar } from "../dil";
 import { useDurum } from "../durum";
 import type { Bulgu, Istek } from "../tipler";
-import { acikBulgular, delilNumaralari, SAHIPSIZ } from "../veri";
-import { bugun, EN_KISA_GEREKCE, yoksayHatalari, yoksaySatiri, type YoksayHatasi } from "../yoksay";
+import { acikBulgular, bulguUyarilari, delilNumaralari, parmakIziGecerliMi, SAHIPSIZ } from "../veri";
+import { bugun, EN_UZUN_EKLEYEN, EN_UZUN_GEREKCE, yoksayHatalari, yoksaySatiri, type YoksayHatasi } from "../yoksay";
 
 function istekMetni(i: Istek): string {
   const satirlar = [`${i.metot} ${i.yol} HTTP/1.1`];
@@ -105,18 +106,19 @@ function YanlisAlarm({ bulgu, kapat }: { bulgu: Bulgu; kapat: () => void }) {
           id="ya-gerekce"
           autoFocus
           rows={3}
+          maxLength={EN_UZUN_GEREKCE}
           value={gerekce}
           onChange={(e) => setGerekce(e.target.value)}
           className={`rounded-sm border border-cizgi bg-yuzey px-3 py-2 text-[13px] hover:border-cizgi-guclu ${kenar("gerekce")}`}
           {...aria("gerekce")}
         />
         <span className="text-[11.5px] text-soluk self-end tabular-nums" aria-hidden>
-          {[...gerekce.trim()].length} / {EN_KISA_GEREKCE}+
+          {t("ya.sayac", { n: [...gerekce.trim()].length, en: EN_UZUN_GEREKCE })}
         </span>
       </Alan>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <Alan id="ya-ekleyen" etiket={t("ya.ekleyen")} zorunlu ipucu={t("ya.ekleyenIpucu")} hata={hataMetni("ekleyen")}>
-          <input id="ya-ekleyen" autoComplete="username" value={ekleyen} onChange={(e) => setEkleyen(e.target.value)} className={`giris ${kenar("ekleyen")}`} {...aria("ekleyen")} />
+          <input id="ya-ekleyen" autoComplete="username" maxLength={EN_UZUN_EKLEYEN} value={ekleyen} onChange={(e) => setEkleyen(e.target.value)} className={`giris ${kenar("ekleyen")}`} {...aria("ekleyen")} />
         </Alan>
         <Alan id="ya-bitis" etiket={t("ya.bitis")} ipucu={t("ya.bitisIpucu")} hata={hataMetni("bitis")}>
           <input id="ya-bitis" type="date" min={bugun()} value={bitis} onChange={(e) => setBitis(e.target.value)} className={`giris ${kenar("bitis")}`} {...aria("bitis")} />
@@ -208,6 +210,16 @@ export function BulguAyrintisi({ parmakIzi, eski }: { parmakIzi: string; eski?: 
       </Yerlesim>
     );
   }
+  if (!parmakIziGecerliMi(parmakIzi)) {
+    return (
+      <Yerlesim baslik={t("bulgu.baslik")} ust={<GeriBaglanti href="#/harita">{t("harita.baslik")}</GeriBaglanti>}>
+        <div role="alert" className="border border-hata/40 bg-hata-kap text-hata-kap-yazi rounded-sm p-4 flex flex-col gap-2">
+          <p className="font-semibold">{t("bulgu.gecersiz")}</p>
+          <code className="font-mono text-[12.5px] break-all">{parmakIzi}</code>
+        </div>
+      </Yerlesim>
+    );
+  }
   const b = kaynak.rapor.bulgular.find((x) => x.parmak_izi === parmakIzi);
   if (!b) {
     return (
@@ -219,6 +231,7 @@ export function BulguAyrintisi({ parmakIzi, eski }: { parmakIzi: string; eski?: 
     );
   }
   const n = numara.get(b.parmak_izi);
+  const uyarilar = bulguUyarilari(kaynak.uyarilar, kaynak.rapor.bulgular.indexOf(b));
   const sahibi = b.en_kisa_yol[0]?.kullanici;
   const { istek, yanit, dogrulama } = b.kanit;
   const ac = () => {
@@ -292,6 +305,8 @@ export function BulguAyrintisi({ parmakIzi, eski }: { parmakIzi: string; eski?: 
         </div>
       }
     >
+      <RaporUyarilari uyarilar={uyarilar} />
+      <Ipucu anahtar="bulgu">{t("ipucu.bulgu")}</Ipucu>
       {b.yok_sayma && (
         <p className="border border-cizgi bg-yuzey rounded-sm px-4 py-3 text-[13px]">
           <strong className="font-semibold">{t("bulgu.yokSayma", { ekleyen: b.yok_sayma.ekleyen, tarih: b.yok_sayma.tarih })}</strong>

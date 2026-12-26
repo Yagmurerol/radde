@@ -1,11 +1,11 @@
 import { useMemo, useRef, useState } from "react";
 
 import { Matris } from "../bilesenler/Matris";
-import { Panel, RaporYok, Rozet, SinifRozeti, Yerlesim } from "../bilesenler/ortak";
+import { HataKutusu, Panel, RaporYok, Rozet, SinifRozeti, Yerlesim } from "../bilesenler/ortak";
 import { Simge } from "../bilesenler/simge";
 import { useDil } from "../dil";
 import { useDurum } from "../durum";
-import { fark, type HucreFarki } from "../fark";
+import { fark, tersSirada, type HucreFarki } from "../fark";
 import type { Bulgu, YukluRapor } from "../tipler";
 import { parmakIzi, sahiplikler } from "../veri";
 
@@ -110,8 +110,8 @@ function Liste({ baslik, tur, bulgular, eski }: { baslik: string; tur: "hata" | 
 }
 
 export function SurumFarki() {
-  const { rapor, eski } = useDurum();
-  const { t } = useDil();
+  const { rapor, eski, yerDegistir } = useDurum();
+  const { t, tarih } = useDil();
   const f = useMemo(() => (rapor && eski ? fark(eski.rapor, rapor.rapor) : null), [rapor, eski]);
 
   const kurallar = useMemo(() => {
@@ -121,6 +121,7 @@ export function SurumFarki() {
     return sira.map((k) => ({ kural: k, n: degisim(k) })).sort((a, b) => b.n - a.n);
   }, [f]);
 
+  const tersSira = !!rapor && !!eski && tersSirada(eski.rapor, rapor.rapor);
   const uyarilar: string[] = [];
   if (rapor && eski) {
     if (rapor.rapor.tarama.baslangic === eski.rapor.tarama.baslangic) uyarilar.push(t("fark.ayniRapor"));
@@ -135,6 +136,21 @@ export function SurumFarki() {
         <Simge ad="sag" boyut={20} className="hidden md:block text-soluk justify-self-center" />
         <RaporYuvasi baslik={t("fark.yeni")} y={rapor} hangisi="yeni" />
       </section>
+
+      <HataKutusu />
+
+      {tersSira && rapor && eski && (
+        <div role="status" className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px] border border-uyari/40 bg-uyari-kap text-uyari rounded-sm px-3 py-2 font-semibold">
+          <span className="flex items-start gap-2 flex-1 min-w-[240px]">
+            <Simge ad="uyari" boyut={16} className="mt-0.5" />
+            {t("fark.eskiDahaYeni", { eski: tarih(eski.rapor.tarama.baslangic), yeni: tarih(rapor.rapor.tarama.baslangic) })}
+          </span>
+          <button type="button" onClick={yerDegistir} className="dugme h-8">
+            <Simge ad="degistir" boyut={15} />
+            {t("fark.yerDegistir")}
+          </button>
+        </div>
+      )}
 
       {uyarilar.map((u) => (
         <p key={u} role="status" className="flex items-start gap-2 text-[13px] border border-uyari/40 bg-uyari-kap text-uyari rounded-sm px-3 py-2 font-semibold">

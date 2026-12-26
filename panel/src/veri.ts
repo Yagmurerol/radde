@@ -1,7 +1,7 @@
 // Rapor okuma, temel doğrulama ve özet. Tam şema doğrulaması motorda (radde/rapor.py) yapılır;
 // panel, yanlış dosyada anlaşılır bir hata verecek kadar denetler.
 
-import type { Bulgu, Hucre, Rapor, Sinif } from "./tipler";
+import type { Bulgu, Hucre, Rapor, RaporUyarisi, Sinif } from "./tipler";
 
 /** Şema hatası: message Türkçe, en İngilizce; ikisi de hatalı alanın yolunu içerir. */
 export class RaporHatasi extends Error {
@@ -169,11 +169,7 @@ export function raporuDogrula(veri: unknown): Rapor {
   return veri as unknown as Rapor;
 }
 
-export interface RaporUyarisi {
-  yer: string;
-  tr: string;
-  en: string;
-}
+export type { RaporUyarisi };
 
 // radde/rapor.py ile aynı gizli bilgi kalıpları: JWT, değişken olmayan Bearer/Basic değeri, gizli başlıklar.
 const JWT = /eyJ[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]*/;
@@ -185,6 +181,7 @@ export function raporUyarilari(r: Rapor): RaporUyarisi[] {
   const u: RaporUyarisi[] = [];
   const gizli = (yer: string) =>
     u.push({
+      tur: "gizli",
       yer,
       tr: "gizli bilgi (token, parola ya da çerez) olabilir. Bu raporu paylaşmayın.",
       en: "may contain a secret (token, password or cookie). Do not share this report.",
@@ -206,19 +203,25 @@ export function raporUyarilari(r: Rapor): RaporUyarisi[] {
   r.bulgular.forEach((b, i) => {
     const yer = `bulgular[${i}]`;
     if (!ihlaller.has(b.parmak_izi))
-      u.push({ yer, tr: "haritada bu parmak izine ait ihlal hücresi yok.", en: "no violation cell with this fingerprint in harita." });
+      u.push({ tur: "tutarsiz", yer, tr: "haritada bu parmak izine ait ihlal hücresi yok.", en: "no violation cell with this fingerprint in harita." });
     const kimler = [b.kanit.istek.kullanici, ...b.en_kisa_yol.map((a) => a.kullanici), ...(b.kanit.dogrulama ? [b.kanit.dogrulama.istek.kullanici] : [])];
     const bilinmeyen = [...new Set(kimler.filter((k) => !(k in kullanicilar)))];
     if (Object.keys(kullanicilar).length && bilinmeyen.length)
-      u.push({ yer, tr: `tarama.kullanicilar içinde olmayan kullanıcı: ${bilinmeyen.join(", ")}.`, en: `user not in tarama.kullanicilar: ${bilinmeyen.join(", ")}.` });
+      u.push({ tur: "tutarsiz", yer, tr: `tarama.kullanicilar içinde olmayan kullanıcı: ${bilinmeyen.join(", ")}.`, en: `user not in tarama.kullanicilar: ${bilinmeyen.join(", ")}.` });
     const rol = kullanicilar[b.kanit.istek.kullanici];
     if (rol && rol !== b.rol)
-      u.push({ yer, tr: `ihlal isteğini yapan ${b.kanit.istek.kullanici} (${rol}) bulgunun rolünde (${b.rol}) değil.`, en: `${b.kanit.istek.kullanici} (${rol}) made the request but the finding's role is ${b.rol}.` });
+      u.push({ tur: "tutarsiz", yer, tr: `ihlal isteğini yapan ${b.kanit.istek.kullanici} (${rol}) bulgunun rolünde (${b.rol}) değil.`, en: `${b.kanit.istek.kullanici} (${rol}) made the request but the finding's role is ${b.rol}.` });
     const isaretli = b.en_kisa_yol.flatMap((a, j) => (a.ihlal ? [j] : []));
     if (isaretli.length !== 1 || isaretli[0] !== b.en_kisa_yol.length - 1)
-      u.push({ yer: `${yer}.en_kisa_yol`, tr: "yalnızca son adım ihlal olarak işaretlenmeli.", en: "only the last step should be marked as the violation." });
+      u.push({ tur: "tutarsiz", yer: `${yer}.en_kisa_yol`, tr: "yalnızca son adım ihlal olarak işaretlenmeli.", en: "only the last step should be marked as the violation." });
   });
   return u;
+}
+
+/** Rapordaki i. bulguya (bulgular[i]) ait uyarılar; bulgular[1] bulgular[10]'u kapsamaz. */
+export function bulguUyarilari(uyarilar: RaporUyarisi[], i: number): RaporUyarisi[] {
+  const p = `bulgular[${i}]`;
+  return uyarilar.filter((u) => u.yer === p || u.yer.startsWith(`${p}.`) || u.yer.startsWith(`${p}[`));
 }
 
 /** ?rapor= adresi: yalnızca panelle aynı sunucudaki bir .json dosyası (panel dışarıya istek atmaz). */
