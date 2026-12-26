@@ -19,13 +19,12 @@
 </p>
 
 <p align="center">
-  <a href="#radde-ne-yapar">Ne yapar</a> ·
-  <a href="#radde-haritası">Radde Haritası</a> ·
+  <a href="#nasıl-çalışır">Nasıl çalışır</a> ·
   <a href="#panel">Panel</a> ·
+  <a href="#ci-kapısı">CI kapısı</a> ·
+  <a href="#sonuçlar">Sonuçlar</a> ·
   <a href="#hızlı-başlangıç">Hızlı başlangıç</a> ·
-  <a href="#repo-yapısı">Repo yapısı</a> ·
-  <a href="#yol-haritası">Yol haritası</a> ·
-  <a href="#ekip-çalışması">Ekip çalışması</a>
+  <a href="#belgeler">Belgeler</a>
 </p>
 
 <p align="center">
@@ -35,66 +34,57 @@
   </picture>
 </p>
 
----
+Bir müşteri kendi siparişini iptal edebilir. Peki sipariş kargoya verildikten sonra da edebiliyor mu? Böyle bir istekte kişi doğrudur, yalnızca aşama yanlıştır. Bu yüzden yalnızca *"kim erişebilir?"* sorusuna bakan araçlar bu açığı görmez.
+
+Radde, API'nin her işleme **kime**, **hangi kayıt üzerinde** ve **iş akışının hangi aşamasında** izin verdiğini tek tek dener. Sonucu YAML ile yazılmış iş kurallarıyla karşılaştırır ve uymayan her durumu kanıt isteği ve yanıtıyla raporlar.
+
+| Açık türü | Sorduğu soru | Örnek |
+|---|---|---|
+| **BOLA**<br><sub>OWASP API1:2023</sub> | Başkasının kaydında işlem yapılabiliyor mu? | musteri2, musteri1'in siparişini iptal ediyor |
+| **BFLA**<br><sub>OWASP API5:2023</sub> | Rolün yapmaması gereken işlem yapılabiliyor mu? | Müşteri siparişi kargoya veriyor |
+| **Durum ihlali**<br><sub>Radde'nin odağı</sub> | İşlem yanlış aşamada yapılabiliyor mu? | Müşteri kargolanmış siparişini iptal ediyor |
 
 > [!WARNING]
 > Radde yalnızca **ekibin sahip olduğu** veya **bilerek zafiyetli bırakılmış** test ortamlarında (bu repodaki `demo-api`, OWASP crAPI, VAmPI, Juice Shop) çalıştırılır. İzin alınmamış üçüncü taraf sistemlerde kullanılması proje kapsamı dışındadır. Ayrıntı: [SECURITY.md](SECURITY.md).
 
-## Neden?
+## Nasıl çalışır
 
-Klasik dinamik tarayıcılar bilinen saldırı kalıplarını iyi yakalar; ancak bir API'nin **kime**, **hangi kayıt üzerinde** ve **iş akışının hangi aşamasında** izin verdiğini bilmez. Bu tür hatalar OWASP API Security Top 10 2023'te ilk sıralarda yer alır:
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/ekran/akis-koyu.webp">
+    <img src="docs/ekran/akis-acik.webp" alt="Radde'nin akışı: siparis.yaml, openapi.json ve hedef.yaml radde tara motoruna girer. Motor her hücrede kaydı aşamaya getirir, dener, yeniden okur ve karar verir; bunun için test ortamındaki API'ye istek atar. Sonuç rapor.json'a yazılır, panel ve CI kapısı bu raporu kullanır.">
+  </picture>
+</p>
 
-- **API1:2023 – BOLA:** Ali, Veli'nin siparişini görebiliyor mu?
-- **API5:2023 – BFLA:** Normal müşteri, yönetici işlemi yapabiliyor mu?
+`radde tara`, kurallardaki her rol, sahiplik ve aşama birleşimini ayrı bir hücre olarak dener:
 
-Mevcut araçlar çoğunlukla *"kim erişebilir?"* sorusuna bakar. Radde bir adım daha atar: **"kim, hangi aşamada erişebilir?"**
+1. **Aşamaya getirir.** Kaydı API üzerinden istenen duruma taşır: sipariş ver, öde, kargola.
+2. **Dener.** İşlemi o hücrenin kullanıcısıyla yapar.
+3. **Yeniden okur.** Durumun gerçekten değişip değişmediğine bakar; yalnızca HTTP koduna güvenmez.
+4. **Karar verir.** Sonucu kuralla karşılaştırır. Kurala uymayan sonuç, kanıtıyla birlikte bulgu olur.
 
-## Radde ne yapar?
-
-Her test dört şeye bakar: **rol + sahiplik + durum + işlem**.
-
-1. OpenAPI/Swagger şemasından uç, parametre ve metotları çıkarır.
-2. YAML ile yazılan iş kurallarından izinli ve yasak kombinasyonları üretir.
-3. Kaynağı API üzerinden istenen aşamaya getirir (sipariş ver → öde → kargolat).
-4. İşlemi ilgili test kullanıcısıyla dener.
-5. Kaynağı tekrar okuyarak durumun gerçekten değişip değişmediğine bakar (yalnızca HTTP koduna güvenmez).
-6. Kurala uymayan sonucu kanıt isteği/yanıtıyla raporlar.
-
-Sahiplik ihlali **BOLA**, rol ihlali **BFLA**, aşama ihlali ise Radde'nin asıl odağı olan **durum ihlali** olarak sınıflanır.
-
-### Örnek kural
+Kurallar sade bir YAML dosyasıdır. Aşağıdaki kurala göre müşteri kendi siparişini yalnızca kargolanmadan önce iptal edebilir, admin ise iptal edilmiş olan dışında her siparişi:
 
 ```yaml
-kaynak: siparis
-islem: iptal
-izin:
-  rol: musteri
-  sahip: kendisi
-  durum: [olusturuldu, odendi]
+- kaynak: siparis
+  islem: iptal
+  uc: "POST /siparisler/{id}/iptal"
+  basari: { durum: iptal_edildi }
+  izin:
+    - rol: musteri
+      sahip: kendisi
+      durum: [olusturuldu, odendi]
+    - rol: admin
+      durum: [olusturuldu, odendi, kargolandi, teslim_edildi]
 ```
 
-## Radde Haritası
-
-API'nin **olması gereken** yetkileriyle **gerçekte verdiği** yetkileri aşama aşama yan yana gösterir.
-
-*"Siparişi iptal et" işlemi, müşteri rolü, kendi siparişi:*
-
-| Aşama | Kural | Gerçek | Sonuç |
-|---|---|---|---|
-| Oluşturuldu | İzinli | İzinli | ✅ |
-| Ödendi | İzinli | İzinli | ✅ |
-| Kargolandı | Yasak | İzinli | 🔴 Açık |
-| Teslim edildi | Yasak | Yasak | ✅ |
-| İptal edildi | Yasak | Yasak | ✅ |
-
-Haritayı iki parça tamamlar:
-
-- **En kısa ihlal yolu:** Açığa götüren en az adım (sipariş ver → öde → kargolat → iptal et). Geliştirici hatayı tek komutla yeniden üretir.
-- **Sürüm farkı:** Yeni sürümün haritası öncekiyle karşılaştırılır: *"Dün yasaktı, bugün izinli."* CI bu durumda birleştirmeyi durdurur.
+Tam örnek: [ornekler/kurallar/siparis.yaml](ornekler/kurallar/siparis.yaml) · Biçim: [docs/sozlesmeler.md](docs/sozlesmeler.md). Kural yazmadan önce `radde kesif` her ucu her rolle dener ve bir yetki matrisi taslağı çıkarır.
 
 ## Panel
 
-`radde tara`'nın yazdığı `rapor.json` panelde açılır: Radde Haritası, kanıtlı bulgular ve iki sürümün farkı. Panel statik bir sitedir; rapor tarayıcıda okunur, hiçbir yere gönderilmez. Türkçe ve İngilizce, açık ve koyu temayla çalışır; telefonda da kullanılabilir.
+`rapor.json` panelde açılır. Panel statik bir sitedir: rapor tarayıcıda okunur, hiçbir yere gönderilmez. Arayüz Türkçe ve İngilizce, açık ve koyu temada çalışır; telefonda da kullanılabilir.
+
+**Radde Haritası** (en üstteki görsel) seçili kuralın bütün rollerini tek matriste gösterir. Her hücre API'nin gerçek davranışıdır; yetkinin ilk bozulduğu aşama kırmızı bantla işaretlenir.
 
 ### Bulgu ayrıntısı
 
@@ -109,7 +99,7 @@ Ayrıntıda açığa götüren en kısa adım dizisi, kanıt isteği ve yanıtı
 
 ### Sürüm farkı
 
-Eski ve yeni rapor yan yana yüklenir. Bulgular parmak iziyle eşlenip yeni çıkan, kapanan ve süren diye ayrılır; harita hücre hücre karşılaştırılır ve dün yasak olup bugün izinli olan hücreler kırmızıyla işaretlenir.
+İki rapor yan yana konur. Bulgular parmak iziyle eşlenip yeni çıkan, kapanan ve süren diye ayrılır. Harita hücre hücre karşılaştırılır; dün yasak olup bugün izinli olan hücreler kırmızıyla işaretlenir.
 
 <p align="center">
   <picture>
@@ -120,7 +110,7 @@ Eski ve yeni rapor yan yana yüklenir. Bulgular parmak iziyle eşlenip yeni çı
 
 ### İlk açılış rehberi
 
-Dört adımda panelin ne işe yaradığını, bulgu sınıflarını (BOLA, BFLA, durum), haritanın nasıl okunduğunu ve kısayolları anlatır. Gösterimler örnek rapordan gelir; rehber yan paneldeki "Nasıl kullanılır?" ile yeniden açılır.
+Dört adımda panelin ne işe yaradığını, bulgu sınıflarını, haritanın nasıl okunduğunu ve kısayolları anlatır. Gösterimler örnek rapordan gelir; rehber yan paneldeki "Nasıl kullanılır?" ile yeniden açılır.
 
 <p align="center">
   <picture>
@@ -129,119 +119,134 @@ Dört adımda panelin ne işe yaradığını, bulgu sınıflarını (BOLA, BFLA,
   </picture>
 </p>
 
-Paneli yerelde açmak için:
+Görseller örnek raporla (`ornekler/rapor-ornek.json`) çekildi. Sürüm farkında eski rapor olarak bu raporun elle değiştirilmiş bir kopyası kullanıldı. Panelin ayrıntıları: [panel/README.md](panel/README.md).
 
-```bash
-cd panel
-npm ci
-npm run dev   # http://localhost:5173, ardından "Örnek raporu aç"
-```
+## CI kapısı
 
-Görseller `ornekler/rapor-ornek.json` ile çekildi; sürüm farkında eski rapor olarak bu raporun elle değiştirilmiş bir kopyası kullanıldı. Ayrıntılar: [panel/README.md](panel/README.md).
+Radde, bir PR'ın getirdiği yetki gerilemesini birleşmeden önce yakalar. Yok sayılmamış bir ihlal bulunursa iş kırmızı olur ve özet PR'a yorum olarak yazılır. Aşağıdaki çıktı, kasıtlı bir açık eklenen deneme PR'ından ([#52](https://github.com/aysenurkendirci/radde/pull/52)): müşteri kargolanmış siparişini iptal edebiliyor.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/ekran/kapi-koyu.webp">
+    <img src="docs/ekran/kapi-acik.webp" alt="CI günlüğü: radde tara 168 kombinasyonu deniyor ve 1 ihlal buluyor. Kapı kapalı; bulgu siparis.iptal/musteri/kendisi/kargolandi, durum ihlali, risk yüksek. Çıkış kodu 1.">
+  </picture>
+</p>
+
+| Çıkış kodu | Anlamı |
+|---|---|
+| `0` | Kapıyı kapatan bulgu yok |
+| `1` | Yok sayılmamış yetki ihlali var |
+| `2` | Yapılandırma ya da girdi hatası (kural, hedef, parola) |
+| `3` | Hedefe ulaşılamadı ya da yeterince hücre denenemedi |
+
+Bu repoda kapı her PR'da düzeltilmiş demo API'yi tam kural setiyle tarar: 294 kombinasyon, 2.530 istek; iş toplam 1 dk 18 sn sürer. Eşik, yalnızca yeni bulgular ve başka bir projede kullanım: [docs/ci-kullanimi.md](docs/ci-kullanimi.md).
+
+## Sonuçlar
+
+Demo API'ye bilerek 20 yetki açığı eklendi: 8 BOLA, 6 BFLA, 6 durum ihlali. Aynı hedef [Hadrian](https://github.com/praetorian-inc/hadrian) ile de tarandı:
+
+| | Radde | Hadrian |
+|---|:-:|:-:|
+| Bulunan açık (20) | **14** (%70) | 11 (%55) |
+| BOLA (8) | 5 | **6** |
+| BFLA (6) | **3** | 2 |
+| Durum ihlali (6) | **6** | 3 |
+| Precision | **%100** | %34 |
+| Düzeltilmiş sürümde yanlış alarm | **0** | 50 |
+
+- **Kuralı yazılabilen 12 açığın hepsi bulundu.** Kalan 8 açığın kuralı bugünkü biçimle yazılamıyor; bunların 2'si kuraldan bağımsız BFLA keşfiyle bulundu. Biçimi genişletme işi: [#59](https://github.com/aysenurkendirci/radde/issues/59).
+- **Yeniden okuma fark yaratıyor.** Reddi `200 {"hata": ...}` ile dönen bir API'de yalnız durum koduna bakmak precision'ı %9,4'e düşürüyor; gövdeye de bakınca %100. İşlemi yapıp `403` dönen bir API'de yazma ihlallerini yalnız yeniden okuma yakalıyor: 12 açıktan 3 yerine 9'u ([Deney 2](docs/deneyler/deney2.md)).
+- **Ayarsız başka bir API'de:** VAmPI'de kuralı yazılabilen 3 açıktan 2'si bulundu; düzeltilmiş modda 12 yasak hücreden 4'ü yanlış alarm verdi ([Deney 4](docs/deneyler/deney4.md)).
+
+> [!NOTE]
+> Demo API'yi de kuralları da açıkları bilen aynı ekip yazdı; demo API sayıları bir üst sınır olarak okunmalı. Ekibin yazmadığı VAmPI'de sayılar düşüyor. Her deney tek komutla yeniden üretilir (`python deneyler/deneyN.py`); yöntem ve ham veriler [docs/deneyler/](docs/deneyler/) altında.
 
 ## Hızlı başlangıç
 
+Python 3.11 gerekir.
+
 ```bash
-git clone <repo-adresi> radde && cd radde
-python -m venv .venv
-# Windows: .venv\Scripts\activate   ·   macOS/Linux: source .venv/bin/activate
+git clone https://github.com/aysenurkendirci/radde.git && cd radde
+python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -e ".[dev]"
 
-radde dogrula ornekler/kurallar/siparis.yaml
-radde harita  ornekler/kurallar/siparis.yaml --rol musteri
-radde yoksay  siparis.iptal/musteri/baskasi/kargolandi --gerekce "..."   # yanlış alarmı yok say
-pytest
+radde dogrula ornekler/kurallar/siparis.yaml                 # kural dosyasını doğrula
+radde harita  ornekler/kurallar/siparis.yaml --rol musteri   # beklenen haritayı yazdır
 ```
 
-Demo API'yi tarama (`.env`'de ortak veritabanı adresi ve parolalar; bkz. [demo-api](demo-api/)):
+Demo API'yi açıklı modda başlatıp tarayın. Docker gerekir; `.env.example` dosyasını `.env` olarak kopyalayıp veritabanı adresini ve parolaları doldurun (bkz. [demo-api](demo-api/)):
 
 ```bash
 RADDE_DEMO_MOD=acikli docker compose up --build -d
 set -a; . ./.env; set +a
-radde tara  --hedef ornekler/hedef-demo.yaml --kurallar ornekler/kurallar/siparis.yaml --cikti raporlar/
-radde kesif --hedef ornekler/hedef-demo.yaml --cikti raporlar/yetki-matrisi-taslak.yaml
+radde tara --hedef ornekler/hedef-demo.yaml \
+  --kurallar ornekler/kurallar/siparis.yaml --cikti raporlar/
 ```
 
-### CI kapısı ve çıkış kodları
-
-`radde tara` raporları her durumda yazar, sonra kapı kararını verir. Çıkış kodu tüm komutlarda aynı anlamı taşır:
-
-| Kod | Anlamı |
-|---|---|
-| `0` | Kapıyı kapatan bulgu yok |
-| `1` | Yok sayılmamış, eşiğin üstünde (`--yalniz-yeni` verildiyse yeni) bulgu var |
-| `2` | Yapılandırma ya da girdi hatası: kural, hedef, yok sayma dosyası, rapor, yanlış parola, eksik seçenek |
-| `3` | Hedefe ulaşılamadı (bağlantı, zaman aşımı), tarama yarıda kesildi, hiçbir hücre denenemedi ya da `--en-az-denenen` sağlanmadı |
-
-| Seçenek | Ne yapar |
-|---|---|
-| `--esik yuksek\|orta\|dusuk` | Yalnızca bu risk seviyesi ve üstündeki bulgular kapıyı kapatır (varsayılan `dusuk`, yani hepsi) |
-| `--yalniz-yeni ESKI_RAPOR` | Yalnızca eski `rapor.json`'da olmayan bulgular (parmak iziyle) kapıyı kapatır. Eski rapor taramadan önce okunur; bozuksa tarama başlamadan `2` |
-| `--en-az-denenen YUZDE` | Denenen hücre oranı bunun altındaysa kapı kararı verilmez, çıkış `3` (ör. `90`). Varsayılan yok: yıkıcı işlemler `--yikici-izin` olmadan meşru olarak denenmez |
-
-`.radde-yoksay.yaml`'da geçerli kaydı olan bulgu raporda kalır ama kapıyı hiçbir zaman kapatmaz. Taramadan önce tüm test kullanıcıları giriş yapar; bir parola yanlışsa tarama hiç başlamaz (`2`). Böylece yüzlerce hücre "denenemedi" yazıp sahte bir "0 bulgu" çıkmaz.
-
-Hücrelerin bir kısmı denenemediyse her taramada `Uyarı: 160/168 hücre denenemedi (%95,2). En sık neden: ...` satırı basılır. Tarama ortasında bağlantı koparsa o ana kadarki sonuçlarla rapor yine yazılır; kalan hücreler `denenemedi` ve `tarama kesildi` nedeniyle işaretlenir, çıkış `3` olur.
+Paneli başlatıp `raporlar/rapor.json` dosyasını sayfaya sürükleyin:
 
 ```bash
-radde tara --hedef ornekler/hedef-demo.yaml --kurallar ornekler/kurallar/siparis.yaml \
-  --esik orta --yalniz-yeni onceki/rapor.json
-# Kapı kapalı: 1 bulgu (eşik: orta; yalnızca yeni bulgular; 1 yok sayıldı; 6 eski raporda da var)
-#   - siparis.kargola/musteri/kendisi/odendi (BFLA, risk: yuksek)
+cd panel && npm ci && npm run dev   # http://localhost:5173
 ```
+
+| Komut | Ne yapar |
+|---|---|
+| `radde dogrula` | Kural dosyasını doğrular |
+| `radde harita` | Beklenen Radde Haritasını yazdırır |
+| `radde uclar` | OpenAPI/Swagger şemasındaki uçları listeler |
+| `radde tara` | Hedef API'yi kurallara göre tarar, `rapor.json` yazar |
+| `radde rapor` | `rapor.json`'dan `rapor.md` ve `rapor.html` üretir |
+| `radde fark` | İki raporu karşılaştırır: yeni, kapanan, süren bulgular |
+| `radde kesif` | Her ucu her rolle dener, yetki matrisi taslağı yazar |
+| `radde yoksay` | Bir bulguyu gerekçesiyle yok sayma dosyasına ekler |
 
 ## Repo yapısı
 
 ```
 radde/
-├── radde/                 # Test motoru (Python paketi, CLI: `radde`)
-├── tests/                 # Motor testleri (pytest)
-├── ornekler/kurallar/     # Örnek YAML iş kuralları
-├── demo-api/              # Bilerek açık bırakılmış e-ticaret API'si + düzeltilmiş sürüm (FastAPI)
-├── panel/                 # Radde Haritası web paneli (React)
-├── docs/                  # Gereksinim analizi, mimari kararlar, deney sonuçları
-└── .github/               # CI, PR/issue şablonları, dal koruma kural seti
+├── radde/       # Test motoru (Python paketi, CLI: radde)
+├── tests/       # Motor testleri (pytest)
+├── demo-api/    # Bilerek açık bırakılmış e-ticaret API'si ve düzeltilmiş sürümü (FastAPI)
+├── panel/       # Web paneli (React, Vite, TypeScript)
+├── ornekler/    # Örnek kurallar, hedef yapılandırmaları ve örnek rapor
+├── deneyler/    # Deney betikleri
+├── docs/        # Sözleşmeler, mimari kararlar, deney sonuçları
+└── .github/     # CI, Radde kapısı, PR ve issue şablonları
 ```
-
-## Yol haritası
-
-| Kilometre taşı | Kapsam |
-|---|---|
-| **M1 – Temel** | Repo, CI, kural biçimi ve doğrulayıcı, beklenen harita |
-| **M2 – Demo API** | Müşteri/satıcı/admin rolleri, sipariş akışı, bilerek eklenmiş 20 açık (8 BOLA, 6 BFLA, 6 durum) ve düzeltilmiş sürüm |
-| **M3 – Motor** | OpenAPI ayrıştırıcı, test kullanıcı profilleri, istek şablonları, durum hazırlama, BOLA/BFLA/durum testleri |
-| **M4 – Analiz** | Durum kodu + yanıt gövdesi farkı, yeniden okuma ile doğrulama, false-positive yönetimi |
-| **M5 – Harita ve panel** | Radde Haritası, en kısa ihlal yolu, kanıtlı rapor (JSON/HTML), web paneli |
-| **M6 – CI kapısı** | Docker imajı, GitHub Actions güvenlik kapısı, sürüm farkı |
-| **M7 – Değerlendirme** | Recall, precision, süre; crAPI/VAmPI üzerinde ayarsız deneme; Hadrian ile karşılaştırma |
-
-## Değerlendirme planı
-
-- **Recall:** Demo API'deki 20 bilinen açığın kaçı bulundu?
-- **Precision / false-positive:** Bulguların kaçı gerçek? Düzeltilmiş sürümde kaç yanlış alarm çıktı?
-- **Süre:** Rol ve uç sayısına göre tarama süresi; CI içinde kabul edilebilir mi?
-- **Genellenebilirlik:** Hiç ayar yapmadan OWASP crAPI ve VAmPI üzerinde sonuçlar.
-- **Karşılaştırma:** Aynı hedeflerde Hadrian'ın sonuçları.
-
-Sonuçlar `docs/` altına deney bazında yazılır ve bu bölüm gerçek sayılarla güncellenir.
 
 ## Belgeler
 
-- [Yapılacaklar listesi ve iş bölümü](docs/YAPILACAKLAR.md)
-- [Gereksinim analizi](docs/gereksinim-analizi/)
-- [Mimari kararlar](docs/MIMARI-KARARLAR.md)
 - [Sözleşmeler: kural ve rapor biçimi](docs/sozlesmeler.md)
+- [Mimari kararlar](docs/MIMARI-KARARLAR.md)
+- [CI güvenlik kapısı](docs/ci-kullanimi.md) ve [motoru Docker ile çalıştırma](docs/motor-docker.md)
+- [Deney sonuçları](docs/deneyler/)
 - [Demo API sözleşmesi](docs/demo-api.md) ve [açık listesi](docs/acik-listesi.md)
+- [Demo senaryosu](docs/demo-senaryosu.md)
 - [Panel: kurulum, ekranlar ve kısayollar](panel/README.md)
+- [Gereksinim analizi](docs/gereksinim-analizi/)
+- [Yapılacaklar ve iş bölümü](docs/YAPILACAKLAR.md)
 - [GitHub kurulumu (dal koruma)](docs/github-kurulumu.md)
-- [Katkı ve çalışma kuralları](CONTRIBUTING.md)
-- [Güvenlik ve kapsam](SECURITY.md)
 
-## Ekip çalışması
+## Durum
 
-Ekip: **Ayşenur** ve **Yağmur**.
+Motor, demo API, panel ve CI kapısı çalışıyor; Deney 1, 2, 3 ve 5 tamamlandı. Süren işler: Deney 4'ün crAPI bölümü ([#57](https://github.com/aysenurkendirci/radde/issues/57)) ve kural biçimine durumsuz ve kaynaksız işlem desteği ([#59](https://github.com/aysenurkendirci/radde/issues/59)).
 
-`main` korumalıdır; kimse doğrudan push yapamaz. Her iş bir issue ile başlar, kendi dalında yapılır ve `main`'e açılan bir PR ile, **ekip arkadaşının onayı** ve **yeşil CI** sonrasında birleşir. Ayrıntılar [CONTRIBUTING.md](CONTRIBUTING.md) içinde.
+## Ekip
+
+<table>
+  <tr>
+    <td align="center" width="170">
+      <a href="https://github.com/aysenurkendirci"><img src="https://github.com/aysenurkendirci.png?size=200" width="88" alt=""><br><b>Ayşe Nur</b></a><br>
+      <sub>aysenurkendirci</sub>
+    </td>
+    <td align="center" width="170">
+      <a href="https://github.com/Yagmurerol"><img src="https://github.com/Yagmurerol.png?size=200" width="88" alt=""><br><b>Yağmur</b></a><br>
+      <sub>Yagmurerol</sub>
+    </td>
+  </tr>
+</table>
+
+`main` korumalıdır; kimse doğrudan push yapamaz. Her iş bir issue ile başlar, kendi dalında yapılır ve ekip arkadaşının onayı ile yeşil CI sonrasında birleşir. Ayrıntı: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Kaynaklar
 
