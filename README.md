@@ -233,18 +233,7 @@ Motor, demo API, panel ve CI kapısı çalışıyor; Deney 1, 2, 3 ve 5 tamamlan
 
 ## Ekip
 
-<table>
-  <tr>
-    <td align="center" width="170">
-      <a href="https://github.com/aysenurkendirci"><img src="https://github.com/aysenurkendirci.png?size=200" width="88" alt=""><br><b>Ayşe Nur</b></a><br>
-      <sub>aysenurkendirci</sub>
-    </td>
-    <td align="center" width="170">
-      <a href="https://github.com/Yagmurerol"><img src="https://github.com/Yagmurerol.png?size=200" width="88" alt=""><br><b>Yağmur</b></a><br>
-      <sub>Yagmurerol</sub>
-    </td>
-  </tr>
-</table>
+Radde'yi [Ayşe Nur](https://github.com/aysenurkendirci) ve [Yağmur](https://github.com/Yagmurerol) geliştiriyor.
 
 `main` korumalıdır; kimse doğrudan push yapamaz. Her iş bir issue ile başlar, kendi dalında yapılır ve ekip arkadaşının onayı ile yeşil CI sonrasında birleşir. Ayrıntı: [CONTRIBUTING.md](CONTRIBUTING.md).
 
