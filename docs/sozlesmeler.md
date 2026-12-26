@@ -95,7 +95,8 @@ kurallar:
 - Hazırlayıcı yalnızca `olustur`'u çağırır; geçiş ve durum doğrulaması yoktur. `oku` verilmişse kaydın okunabildiği doğrulanır ve sahiplik okuma yanıtından çıkarılır; verilmemişse sahiplik oluşturma yanıtından çıkarılır.
 - `gecisler`, `oku.durum_alani`, koşulda `durum` ve `basari.durum` yazılamaz (doğrulama hatası). Başarı yalnızca `basari.kod` ile tanımlanır; bu yüzden `kod+govde+okuma` yöntemi bu kurallarda `kod+govde` gibi karar verir.
 - Durumsuz bir kaynak başka bir kaynağın `olustur.once`'u olabilir; o zaman `once.durum` yazılmaz.
-- Bir kaynağın her durumunda aynı karar verildiği için durumsuz kaynakta `DURUM` sınıfı bulgu çıkmaz; yalnızca `BOLA` ve `BFLA`.
+- Aşama boyutu olmadığı için durumsuz kaynaktaki bulgular normalde `BOLA` ya da `BFLA`'dır. Tek istisna: rol yalnızca başkasının kaydında izinliyse (ör. `izin: { rol: satici, sahip: baskasi }`), kendi kaydındaki ihlal K-04 önceliğinde `DURUM` olarak sınıflanır; sınıf bu durumda aşamadan değil sahiplikten gelir.
+- Markdown ve HTML raporda durumsuz kaynağın aşama sütununda `-` yerine `durumsuz` yazar.
 
 ### Var olan kaynak
 
