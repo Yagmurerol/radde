@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 
 import { Matris } from "../bilesenler/Matris";
-import { DelilIsareti, Panel, RaporYok, RiskRozeti, SinifRozeti, Yerlesim } from "../bilesenler/ortak";
+import { DelilIsareti, Ipucu, Panel, RaporYok, RiskRozeti, SinifRozeti, Yerlesim } from "../bilesenler/ortak";
 import { Simge } from "../bilesenler/simge";
 import { useDil } from "../dil";
 import { useDurum } from "../durum";
@@ -169,6 +169,8 @@ export function Harita({ kural: istenen }: { kural?: string }) {
               </div>
             )}
           </div>
+
+          {bulgular.length > 0 && <Ipucu anahtar="harita">{t("ipucu.harita")}</Ipucu>}
 
           <Matris
             key={k}

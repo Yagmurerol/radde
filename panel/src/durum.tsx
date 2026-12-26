@@ -4,7 +4,8 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 
 import type { YukluRapor } from "./tipler";
 import type { Anahtar } from "./dil";
-import { dosyaDenetle, RaporHatasi, raporuAyristir } from "./veri";
+import { ORNEK_AD, ORNEK_METIN } from "./ornek";
+import { dosyaDenetle, raporAdresiDenetle, RaporHatasi, raporuAyristir, raporUyarilari } from "./veri";
 
 /** Yükleme hatası: ya sözlük anahtarı ya da şema hatasının iki dilli metni. */
 export interface YuklemeHatasi {
@@ -47,6 +48,17 @@ function kayitliTema(): Tema {
   }
 }
 
+// Rehber bir kez kendiliğinden açılır; kapatılınca (atla, Esc, bitir) bir daha açılmaz, yan panelden yeniden açılır.
+const REHBER_ANAHTARI = "radde-rehber-v1";
+
+function rehberGorulduMu(): boolean {
+  try {
+    return localStorage.getItem(REHBER_ANAHTARI) === "goruldu";
+  } catch {
+    return false;
+  }
+}
+
 interface Durum {
   tema: Tema;
   temaSec: (t: Tema) => void;
@@ -58,6 +70,12 @@ interface Durum {
   git: (s: Sayfa) => void;
   dosyaYukle: (dosya: File, hangisi?: "yeni" | "eski") => Promise<void>;
   metinYukle: (metin: string, ad: string, hangisi?: "yeni" | "eski") => void;
+  ornekYukle: () => void;
+  /** Sürüm farkında eski ve yeni raporun yerini değiştirir. */
+  yerDegistir: () => void;
+  rehber: boolean;
+  rehberAc: () => void;
+  rehberKapat: () => void;
 }
 
 const Baglam = createContext<Durum | null>(null);
@@ -69,6 +87,7 @@ export function DurumSaglayici({ children }: { children: ReactNode }) {
   const [hata, setHata] = useState<YuklemeHatasi | null>(null);
   const [sayfa, setSayfa] = useState<Sayfa>(() => hashCoz(window.location.hash));
   const [tema, setTema] = useState<Tema>(kayitliTema);
+  const [rehber, setRehber] = useState(() => !rehberGorulduMu());
 
   // Tema <html data-tema> ile uygulanır; "sistem" seçiliyken işletim sistemi tercihi izlenir.
   useEffect(() => {
@@ -100,7 +119,8 @@ export function DurumSaglayici({ children }: { children: ReactNode }) {
 
   const metinYukle = useCallback((metin: string, ad: string, hangisi: "yeni" | "eski" = "yeni") => {
     try {
-      const y = { rapor: raporuAyristir(metin), ad, boyut: new Blob([metin]).size };
+      const r = raporuAyristir(metin);
+      const y: YukluRapor = { rapor: r, ad, boyut: new Blob([metin]).size, uyarilar: raporUyarilari(r) };
       if (hangisi === "eski") setEski(y);
       else setRapor(y);
       setHata(null);
@@ -127,10 +147,32 @@ export function DurumSaglayici({ children }: { children: ReactNode }) {
     [metinYukle],
   );
 
-  // ?rapor=yol: statik barındırmada rapor adresle açılır (panelle aynı sunucuda olmalı).
+  const ornekYukle = useCallback(() => metinYukle(ORNEK_METIN, ORNEK_AD), [metinYukle]);
+
+  const yerDegistir = useCallback(() => {
+    setRapor(eski);
+    setEski(rapor);
+  }, [rapor, eski]);
+
+  const rehberAc = useCallback(() => setRehber(true), []);
+  const rehberKapat = useCallback(() => {
+    setRehber(false);
+    try {
+      localStorage.setItem(REHBER_ANAHTARI, "goruldu");
+    } catch {
+      /* depolama kapalıysa rehber sonraki açılışta yine gelir */
+    }
+  }, []);
+
+  // ?rapor=yol: statik barındırmada rapor adresle açılır. Yalnızca panelle aynı sunucudaki .json dosyası okunur.
   useEffect(() => {
     const adres = new URLSearchParams(window.location.search).get("rapor");
     if (!adres) return;
+    const sorun = raporAdresiDenetle(adres, window.location.href);
+    if (sorun) {
+      setHata({ ad: adres, anahtar: sorun, degisken: { adres } });
+      return;
+    }
     setYukleniyor(true);
     fetch(adres)
       .then((r) => {
@@ -143,7 +185,9 @@ export function DurumSaglayici({ children }: { children: ReactNode }) {
   }, [metinYukle]);
 
   return (
-    <Baglam.Provider value={{ tema, temaSec: setTema, rapor, eski, yukleniyor, hata, sayfa, git, dosyaYukle, metinYukle }}>
+    <Baglam.Provider
+      value={{ tema, temaSec: setTema, rapor, eski, yukleniyor, hata, sayfa, git, dosyaYukle, metinYukle, ornekYukle, yerDegistir, rehber, rehberAc, rehberKapat }}
+    >
       {children}
     </Baglam.Provider>
   );

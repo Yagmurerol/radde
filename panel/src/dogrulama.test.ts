@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import ornekJson from "../../ornekler/rapor-ornek.json";
 import type { Rapor } from "./tipler";
-import { parmakIziGecerliMi, raporAdresiDenetle, raporuDogrula, raporUyarilari, RaporHatasi } from "./veri";
+import { bulguUyarilari, parmakIziGecerliMi, raporAdresiDenetle, raporuDogrula, raporUyarilari, RaporHatasi } from "./veri";
 import { yoksayHatalari } from "./yoksay";
 
 type Ham = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -91,6 +91,7 @@ describe("uyarılar (raporu açmayı engellemez)", () => {
       "bulgular[2].kanit.istek.basliklar.Cookie",
     ]);
     expect(u[0].tr).toMatch(/paylaşmayın/);
+    expect(u.every((x) => x.tur === "gizli")).toBe(true);
   });
 
   it("değişkenli token ve maske gizli sayılmaz", () => {
@@ -110,6 +111,16 @@ describe("uyarılar (raporu açmayı engellemez)", () => {
     expect(metinler.some((m) => m.startsWith("bulgular[1]") && m.includes("rolünde"))).toBe(true);
     expect(metinler.some((m) => m.startsWith("bulgular[2].en_kisa_yol"))).toBe(true);
     expect(metinler.some((m) => m.startsWith("bulgular[3]") && m.includes("ihlal hücresi yok"))).toBe(true);
+    expect(u.every((x) => x.tur === "tutarsiz")).toBe(true);
+  });
+
+  it("bulguya ait uyarılar: bulgular[1] süzgeci bulgular[10]'u almaz", () => {
+    const u = ["bulgular[1]", "bulgular[1].kanit.istek.basliklar.Cookie", "bulgular[1].en_kisa_yol", "bulgular[10]", "bulgular[10].en_kisa_yol", "bulgular[2]"].map(
+      (yer) => ({ tur: "tutarsiz" as const, yer, tr: "", en: "" }),
+    );
+    expect(bulguUyarilari(u, 1).map((x) => x.yer)).toEqual(["bulgular[1]", "bulgular[1].kanit.istek.basliklar.Cookie", "bulgular[1].en_kisa_yol"]);
+    expect(bulguUyarilari(u, 10).map((x) => x.yer)).toEqual(["bulgular[10]", "bulgular[10].en_kisa_yol"]);
+    expect(bulguUyarilari(u, 3)).toEqual([]);
   });
 });
 

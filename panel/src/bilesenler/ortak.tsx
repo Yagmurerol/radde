@@ -21,7 +21,7 @@ function kayitliDar(): boolean {
 }
 
 /** Radde'nin işareti: katlanmış olay yeri delil kartı (public/radde.svg; favicon da aynı dosya). */
-function Isaret({ boyut = 32 }: { boyut?: number }) {
+export function Isaret({ boyut = 32 }: { boyut?: number }) {
   return <img src="./radde.svg" alt="" width={boyut} height={boyut} draggable={false} className="shrink-0 select-none" />;
 }
 
@@ -55,24 +55,39 @@ function SecimGrubu<T extends string>({ etiket, deger, secenekler, degisti, dar 
   );
 }
 
-function Ray({ dar, mobil, kapat }: { dar: boolean; mobil?: boolean; kapat?: () => void }) {
-  const { sayfa, git, rapor, tema, temaSec } = useDurum();
+function Ray({ dar, mobil, kapat, daraltDegistir }: { dar: boolean; mobil?: boolean; kapat?: () => void; daraltDegistir?: () => void }) {
+  const { sayfa, git, rapor, tema, temaSec, rehberAc } = useDurum();
   const { t, dil, dilSec, tarih } = useDil();
   const acik = rapor ? acikBulgular(rapor.rapor).length : 0;
+  const daraltEtiketi = dar ? t("ray.genislet") : t("ray.daralt");
   return (
     <div className="flex flex-col h-full gap-6 p-3">
-      <div className={`flex items-center gap-2.5 ${dar ? "justify-center" : "px-1"} pt-1`}>
+      <div className={`flex ${dar ? "flex-col items-center gap-3" : "items-center gap-2.5 pl-1"} pt-1`}>
         <Isaret />
         {!dar && (
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <p className="font-semibold text-[15px] leading-none text-ray-yazi">{t("uygulama.ad")}</p>
             <p className="text-[12px] text-ray-soluk mt-1">{t("uygulama.alt")}</p>
           </div>
         )}
-        {mobil && (
+        {mobil ? (
           <button type="button" onClick={kapat} aria-label={t("ray.kapat")} className="ml-auto inline-flex items-center justify-center w-9 h-9 rounded-sm text-ray-yazi hover:bg-ray-etkin">
             <Simge ad="kapat" />
           </button>
+        ) : (
+          daraltDegistir && (
+            <button
+              type="button"
+              onClick={daraltDegistir}
+              aria-label={daraltEtiketi}
+              aria-expanded={!dar}
+              aria-controls="ray"
+              title={daraltEtiketi}
+              className="inline-flex items-center justify-center w-8 h-8 shrink-0 rounded-sm text-ray-soluk hover:text-ray-yazi hover:bg-ray-etkin"
+            >
+              <Simge ad={dar ? "genislet" : "daralt"} />
+            </button>
+          )
         )}
       </div>
 
@@ -125,6 +140,18 @@ function Ray({ dar, mobil, kapat }: { dar: boolean; mobil?: boolean; kapat?: () 
       )}
 
       <div className="mt-auto flex flex-col gap-3">
+        <button
+          type="button"
+          onClick={() => {
+            kapat?.();
+            rehberAc();
+          }}
+          title={dar ? t("rehber.ac") : undefined}
+          className={`flex items-center gap-3 h-9 rounded-sm text-[13px] font-semibold text-ray-soluk hover:text-ray-yazi hover:bg-ray-etkin/60 transition-colors duration-100 ${dar ? "justify-center" : "px-2.5"}`}
+        >
+          <Simge ad="kitap" />
+          {dar ? <span className="sr-only">{t("rehber.ac")}</span> : <span className="truncate">{t("rehber.ac")}</span>}
+        </button>
         {!dar && <h2 className="text-[12px] font-semibold text-ray-soluk px-1">{t("ray.ayarlar")}</h2>}
         <SecimGrubu<Tema>
           etiket={t("ray.tema")}
@@ -170,6 +197,7 @@ export function Yerlesim({ baslik, aciklama, sag, ust, children }: {
   children: ReactNode;
 }) {
   const { t } = useDil();
+  const { rehberAc } = useDurum();
   const [dar, setDar] = useState(kayitliDar);
   const [cekmece, setCekmece] = useState(false);
   const menuDugmesi = useRef<HTMLButtonElement>(null);
@@ -197,23 +225,13 @@ export function Yerlesim({ baslik, aciklama, sag, ust, children }: {
   return (
     <div className="min-h-screen lg:flex">
       <aside
+        id="ray"
         aria-label={t("nav.ana")}
         className={`hidden lg:flex flex-col shrink-0 sticky top-0 h-screen bg-ray text-ray-yazi transition-[width] duration-200 ease-out ${dar ? "w-[64px]" : "w-[248px]"}`}
       >
         <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden">
-          <Ray dar={dar} />
+          <Ray dar={dar} daraltDegistir={() => setDar((d) => !d)} />
         </div>
-        <button
-          type="button"
-          onClick={() => setDar((d) => !d)}
-          aria-label={dar ? t("ray.genislet") : t("ray.daralt")}
-          aria-expanded={!dar}
-          title={dar ? t("ray.genislet") : t("ray.daralt")}
-          className={`flex items-center gap-2 h-11 shrink-0 border-t border-ray-cizgi text-[12px] font-semibold text-ray-soluk hover:text-ray-yazi ${dar ? "justify-center" : "px-4"}`}
-        >
-          <Simge ad={dar ? "genislet" : "daralt"} />
-          {!dar && t("ray.daralt")}
-        </button>
       </aside>
 
       <div className="lg:hidden sticky top-0 z-30 flex items-center gap-3 h-14 px-3 bg-ray text-ray-yazi">
@@ -229,6 +247,15 @@ export function Yerlesim({ baslik, aciklama, sag, ust, children }: {
         </button>
         <Isaret boyut={28} />
         <span className="font-semibold text-[15px]">{t("uygulama.ad")}</span>
+        <button
+          type="button"
+          onClick={rehberAc}
+          aria-label={t("rehber.ac")}
+          title={t("rehber.ac")}
+          className="ml-auto inline-flex items-center justify-center w-10 h-10 rounded-sm text-ray-soluk hover:text-ray-yazi hover:bg-ray-etkin"
+        >
+          <Simge ad="kitap" />
+        </button>
       </div>
       {cekmece && (
         <div className="lg:hidden fixed inset-0 z-40" role="dialog" aria-modal="true" aria-label={t("nav.ana")}>
@@ -252,10 +279,44 @@ export function Yerlesim({ baslik, aciklama, sag, ust, children }: {
             </div>
           </div>
         </header>
-        <main id="icerik" className="flex-1 w-full max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col gap-8">
+        <main id="icerik" tabIndex={-1} className="flex-1 w-full max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col gap-8 outline-none">
           {children}
         </main>
       </div>
+    </div>
+  );
+}
+
+function ipucuKapaliMi(anahtar: string): boolean {
+  try {
+    return localStorage.getItem(`radde-ipucu-${anahtar}`) === "kapali";
+  } catch {
+    return false;
+  }
+}
+
+/** Ekranın ilk kullanımında çıkan kısa ipucu; "Anladım" denince o tarayıcıda bir daha gösterilmez. */
+export function Ipucu({ anahtar, children }: { anahtar: string; children: ReactNode }) {
+  const { t } = useDil();
+  const [kapali, setKapali] = useState(() => ipucuKapaliMi(anahtar));
+  if (kapali) return null;
+  const kapat = () => {
+    setKapali(true);
+    try {
+      localStorage.setItem(`radde-ipucu-${anahtar}`, "kapali");
+    } catch {
+      /* depolama kapalıysa ipucu yalnızca bu oturumda gizlenir */
+    }
+    // Düğme kaybolunca odak içeriğin başına geçer, sayfanın başına düşmez.
+    document.getElementById("icerik")?.focus({ preventScroll: true });
+  };
+  return (
+    <div role="note" className="flex items-start gap-3 rounded-sm border border-cizgi bg-yuzey px-3.5 py-2.5 text-[13px]">
+      <Simge ad="bilgi" boyut={16} className="mt-0.5 text-vurgu" />
+      <p className="min-w-0 max-w-[90ch]">{children}</p>
+      <button type="button" onClick={kapat} className="ml-auto -my-1 shrink-0 inline-flex items-center h-7 px-2 rounded-sm text-[12.5px] font-semibold text-soluk hover:text-yazi hover:bg-yuzey-alt">
+        {t("ipucu.anladim")}
+      </button>
     </div>
   );
 }
