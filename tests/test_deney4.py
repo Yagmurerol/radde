@@ -146,3 +146,14 @@ def test_crapi_hedefi_uzak_adres_olamaz():
 
     with pytest.raises(RuntimeError, match="yalnızca"):
         deney4._crapi_adresini_dogrula("http://example.com")
+
+
+def test_crapi_raporu_kural_yazim_suresi_tahminini_ve_sinirini_gosterir():
+    import json
+
+    rapor_yolu = YOL.parents[1] / "docs" / "deneyler" / "deney4-crapi.json"
+    s = json.loads(rapor_yolu.read_text(encoding="utf-8"))
+
+    md = deney4.crapi_markdown(s)
+    assert "**1 saat 20 dakika**" in md
+    assert "Aktif kural yazım süresi ayrıca ölçülmedi" in md

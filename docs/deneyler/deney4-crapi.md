@@ -28,6 +28,10 @@
 - Rapor kuralının 6 hücresini hazırlarken `contact_mechanic` POST ucu çağrılır; başarılı istekler yeni mekanik raporu kayıtları oluşturdu.
 - Bu kurulum için düzeltilmiş crAPI modu kullanılmadı; düzeltilmiş sürümle yanlış alarm ölçülmedi.
 
+## Kural yazım süresi
+
+Yaklaşık **1 saat 20 dakika**. Dayanak: `feature/57-crapi` dalının açılması ile ilk crAPI ölçüm commit'i arasındaki Git zaman damgaları. Aktif kural yazım süresi ayrıca ölçülmedi; aralık keşif ve ilk ölçüm hazırlığını da içerir.
+
 ## Bulgular
 
 Sınıflar: BFLA 4

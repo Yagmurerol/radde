@@ -43,6 +43,11 @@ EN_FAZLA_DENEME = 3  # VAmPI'nin /createdb'si arada bir 500 veriyor (örnek kita
 CRAPI_ADRES = "http://127.0.0.1:8888"
 CRAPI_PAROLALARI = ("CRAPI_KULLANICI1_PAROLA", "CRAPI_KULLANICI2_PAROLA", "CRAPI_ADMIN_PAROLA")
 CRAPI_OKUMA_KURALLARI = ("arac.konum", "rapor.goruntule")
+CRAPI_KURAL_YAZIM_SURESI = {
+    "tahmin": "1 saat 20 dakika",
+    "dayanak": "`feature/57-crapi` dalının açılması ile ilk crAPI ölçüm commit'i arasındaki Git zaman damgaları",
+    "sinir": "Aktif kural yazım süresi ayrıca ölçülmedi; aralık keşif ve ilk ölçüm hazırlığını da içerir",
+}
 CRAPI_YETKI_DISI = [
     "C-07: admin video silme (yıkıcı; bu çalıştırmada kapsam dışı)",
     "C-14: kimlik doğrulamasız uç (mevcut kural biçimi oturum açmış rollerle sınırlı)",
@@ -368,6 +373,7 @@ def crapi_calistir() -> dict[str, Any]:
         kontrol_kurallari=[],
         bulgular={"acikli": sorted(b["parmak_izi"] for b in rapor["bulgular"])},
         siniflar={"acikli": dict(sorted(Counter(b["sinif"] for b in rapor["bulgular"]).items()))},
+        kural_yazim_suresi=CRAPI_KURAL_YAZIM_SURESI,
     )
     return sonuc
 
@@ -505,6 +511,11 @@ def crapi_markdown(s: Mapping[str, Any]) -> str:
         "- Rapor kuralının 6 hücresini hazırlarken `contact_mechanic` POST ucu çağrılır; başarılı istekler "
         "yeni mekanik raporu kayıtları oluşturdu.",
         "- Bu kurulum için düzeltilmiş crAPI modu kullanılmadı; düzeltilmiş sürümle yanlış alarm ölçülmedi.",
+        "",
+        "## Kural yazım süresi",
+        "",
+        f"Yaklaşık **{s['kural_yazim_suresi']['tahmin']}**. Dayanak: "
+        f"{s['kural_yazim_suresi']['dayanak']}. {s['kural_yazim_suresi']['sinir']}.",
         "",
         "## Bulgular",
         "",
