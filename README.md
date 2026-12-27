@@ -139,7 +139,7 @@ Radde, bir PR'ın getirdiği yetki gerilemesini birleşmeden önce yakalar. Yok 
 | `2` | Yapılandırma ya da girdi hatası (kural, hedef, parola) |
 | `3` | Hedefe ulaşılamadı ya da yeterince hücre denenemedi |
 
-Bu repoda kapı her PR'da düzeltilmiş demo API'yi tam kural setiyle tarar: 294 kombinasyon, 2.530 istek; iş toplam 1 dk 18 sn sürer. Eşik, yalnızca yeni bulgular ve başka bir projede kullanım: [docs/ci-kullanimi.md](docs/ci-kullanimi.md).
+Bu repoda kapı her PR'da düzeltilmiş demo API'yi tam kural setiyle tarar: 327 kombinasyon, 2.608 istek; iş toplam 1 dk 20 sn sürer. Eşik, yalnızca yeni bulgular ve başka bir projede kullanım: [docs/ci-kullanimi.md](docs/ci-kullanimi.md).
 
 ## Sonuçlar
 
