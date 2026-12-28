@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/aysenurkendirci/radde/actions/workflows/ci.yml"><img src="https://github.com/aysenurkendirci/radde/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+  <a href="https://github.com/Yagmurerol/radde/actions/workflows/ci.yml"><img src="https://github.com/Yagmurerol/radde/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
   <img src="https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white" alt="Python 3.11">
   <img src="https://img.shields.io/badge/FastAPI-demo%20API-009688?logo=fastapi&logoColor=white" alt="FastAPI">
   <img src="https://img.shields.io/badge/React-panel-149ECA?logo=react&logoColor=white" alt="React">
@@ -168,7 +168,7 @@ Demo API'ye bilerek 20 yetki açığı eklendi: 8 BOLA, 6 BFLA, 6 durum ihlali. 
 Python 3.11 gerekir.
 
 ```bash
-git clone https://github.com/aysenurkendirci/radde.git && cd radde
+git clone https://github.com/Yagmurerol/radde.git && cd radde
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -e ".[dev]"
 
@@ -235,7 +235,7 @@ Motor, demo API, panel ve CI kapısı çalışıyor; Deney 1–5 tamamlandı (cr
 
 ## Ekip
 
-Radde'yi [Ayşe Nur](https://github.com/aysenurkendirci) ve [Yağmur](https://github.com/Yagmurerol) geliştiriyor.
+Radde'yi [Ayşe Nur](https://github.com/aysenurkendirci) ve [Yağmur](https://github.com/Yagmurerol) geliştiriyor. Bu depo projenin Yağmur'daki kopyasıdır; issue ve PR'lar [ana depoda](https://github.com/aysenurkendirci/radde) yürür.
 
 `main` korumalıdır; kimse doğrudan push yapamaz. Her iş bir issue ile başlar, kendi dalında yapılır ve ekip arkadaşının onayı ile yeşil CI sonrasında birleşir. Ayrıntı: [CONTRIBUTING.md](CONTRIBUTING.md).
 
