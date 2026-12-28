@@ -1,4 +1,4 @@
-# Deney 4: OWASP crAPI (yerel, salt-okunur kontroller)
+# Deney 4: OWASP crAPI (yerel, okuma kontrolleri)
 
 > Bu dosya `python deneyler/deney4.py --crapi` ile üretilir.
 
@@ -26,6 +26,7 @@
 - Yalnızca `arac.konum` ve `rapor.goruntule` GET kuralları tarandı.
 - crAPI C-07 video silme kuralı yıkıcı olduğu için hiç çalıştırılmadı; C-14 kimliksiz uç mevcut oturum açmış rol modeliyle ölçülemiyor.
 - Rapor kuralının 6 hücresini hazırlarken `contact_mechanic` POST ucu çağrılır; başarılı istekler yeni mekanik raporu kayıtları oluşturdu.
+- crAPI giriş yanıtında kullanıcı kimliği olmadığı için sahiplik rol ayrımıyla (`sahip`, `diger`) modellendi. Bu yüzden belgelenen sınıf BOLA iken motor ihlali rol farkı olarak BFLA raporluyor; `diger` rolünün kendi kaydı olmadığından `diger/kendisi` hücresi de sahibin kaydına erişiyor (her açıkta 2 ihlal hücresi, 1 tekil ihlal).
 - Düzeltilmiş crAPI (yerel imaj, `285ccc3`) ile tekrar ölçüldü: 38 istek, 0 bulgu (yanlış alarm yok). Bu ölçüm betikle üretilmedi; ayrıntı [`hadrian-crapi.md`](./hadrian-crapi.md)'de.
 
 ## Kural yazım süresi
