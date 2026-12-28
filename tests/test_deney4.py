@@ -148,7 +148,7 @@ def test_crapi_hedefi_uzak_adres_olamaz():
         deney4._crapi_adresini_dogrula("http://example.com")
 
 
-def test_crapi_raporu_kural_yazim_suresi_tahminini_ve_sinirini_gosterir():
+def test_crapi_raporu_kural_suresini_ve_duzeltilmis_tekrari_gosterir():
     import json
 
     rapor_yolu = YOL.parents[1] / "docs" / "deneyler" / "deney4-crapi.json"
@@ -157,3 +157,9 @@ def test_crapi_raporu_kural_yazim_suresi_tahminini_ve_sinirini_gosterir():
     md = deney4.crapi_markdown(s)
     assert "**1 saat 20 dakika**" in md
     assert "Aktif kural yazım süresi ayrıca ölçülmedi" in md
+    assert s["duzeltilmis_tekrar"] == {"istek": 38, "bulgu": 0, "crapi_commit": "285ccc3"}
+    assert (
+        "Düzeltilmiş crAPI (yerel imaj, `285ccc3`) ile tekrar ölçüldü: 38 istek, 0 bulgu (yanlış alarm yok)."
+        in md
+    )
+    assert "Bu ölçüm betikle üretilmedi" in md

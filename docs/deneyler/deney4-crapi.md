@@ -26,7 +26,7 @@
 - Yalnızca `arac.konum` ve `rapor.goruntule` GET kuralları tarandı.
 - crAPI C-07 video silme kuralı yıkıcı olduğu için hiç çalıştırılmadı; C-14 kimliksiz uç mevcut oturum açmış rol modeliyle ölçülemiyor.
 - Rapor kuralının 6 hücresini hazırlarken `contact_mechanic` POST ucu çağrılır; başarılı istekler yeni mekanik raporu kayıtları oluşturdu.
-- Bu kurulum için düzeltilmiş crAPI modu kullanılmadı; düzeltilmiş sürümle yanlış alarm ölçülmedi.
+- Düzeltilmiş crAPI (yerel imaj, `285ccc3`) ile tekrar ölçüldü: 38 istek, 0 bulgu (yanlış alarm yok). Bu ölçüm betikle üretilmedi; ayrıntı [`hadrian-crapi.md`](./hadrian-crapi.md)'de.
 
 ## Kural yazım süresi
 

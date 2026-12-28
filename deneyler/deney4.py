@@ -48,6 +48,7 @@ CRAPI_KURAL_YAZIM_SURESI = {
     "dayanak": "`feature/57-crapi` dalının açılması ile ilk crAPI ölçüm commit'i arasındaki Git zaman damgaları",
     "sinir": "Aktif kural yazım süresi ayrıca ölçülmedi; aralık keşif ve ilk ölçüm hazırlığını da içerir",
 }
+CRAPI_DUZELTILMIS_TEKRAR = {"istek": 38, "bulgu": 0, "crapi_commit": "285ccc3"}
 CRAPI_YETKI_DISI = [
     "C-07: admin video silme (yıkıcı; bu çalıştırmada kapsam dışı)",
     "C-14: kimlik doğrulamasız uç (mevcut kural biçimi oturum açmış rollerle sınırlı)",
@@ -374,6 +375,7 @@ def crapi_calistir() -> dict[str, Any]:
         bulgular={"acikli": sorted(b["parmak_izi"] for b in rapor["bulgular"])},
         siniflar={"acikli": dict(sorted(Counter(b["sinif"] for b in rapor["bulgular"]).items()))},
         kural_yazim_suresi=CRAPI_KURAL_YAZIM_SURESI,
+        duzeltilmis_tekrar=CRAPI_DUZELTILMIS_TEKRAR,
     )
     return sonuc
 
@@ -470,6 +472,7 @@ def markdown(s: Mapping[str, Any]) -> str:
 
 
 def crapi_markdown(s: Mapping[str, Any]) -> str:
+    d = s["duzeltilmis_tekrar"]
     satirlar = [
         "# Deney 4: OWASP crAPI (yerel, salt-okunur kontroller)",
         "",
@@ -510,7 +513,9 @@ def crapi_markdown(s: Mapping[str, Any]) -> str:
         "oturum açmış rol modeliyle ölçülemiyor.",
         "- Rapor kuralının 6 hücresini hazırlarken `contact_mechanic` POST ucu çağrılır; başarılı istekler "
         "yeni mekanik raporu kayıtları oluşturdu.",
-        "- Bu kurulum için düzeltilmiş crAPI modu kullanılmadı; düzeltilmiş sürümle yanlış alarm ölçülmedi.",
+        f"- Düzeltilmiş crAPI (yerel imaj, `{d['crapi_commit']}`) ile tekrar ölçüldü: {d['istek']} istek, "
+        f"{d['bulgu']} bulgu (yanlış alarm yok). Bu ölçüm betikle üretilmedi; ayrıntı "
+        "[`hadrian-crapi.md`](./hadrian-crapi.md)'de.",
         "",
         "## Kural yazım süresi",
         "",
